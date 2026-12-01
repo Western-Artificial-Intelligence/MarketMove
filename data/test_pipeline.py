@@ -171,6 +171,34 @@ def test_reads_parquet_folder_and_polybench_db(tmp_path, fake):
     assert json.loads(back.set_index(S.META_MARKET_ID).loc["1002", S.META_TAGS]) == ["sports", "nba"]
 
 
+def test_read_trades_keeps_only_needed_columns_and_polybench_tokens(tmp_path, fake):
+    trades, meta = fake
+    d = tmp_path / "daily_aligned_multi"
+    d.mkdir()
+    df = trades[S.FOLDER_MULTI].copy()
+    df["category_refined"] = "extra column v1 has"          # v1 has ~25 columns we don't need
+    df.iloc[:40].to_parquet(d / "2026_02_05.parquet", index=False)
+    df.iloc[40:].to_parquet(d / "2026_02_06.parquet", index=False)
+
+    tokens = P.polybench_tokens(meta)
+    got = P.read_trades(d, tokens)
+    assert "category_refined" not in got.columns
+    assert set(got[S.TRADE_TOKEN_ID]) <= tokens
+    assert len(got) == df[S.TRADE_TOKEN_ID].isin(tokens).sum()
+    assert C_NO in set(got[S.TRADE_TOKEN_ID]) and all(len(t) == 77 for t in got[S.TRADE_TOKEN_ID])
+    # same pipeline result as reading everything
+    full, _ = P.run(trades, meta, START, END)
+    filtered, _ = P.run({S.FOLDER_STANDARD: P.read_trades(_write(tmp_path, trades[S.FOLDER_STANDARD]), tokens),
+                         S.FOLDER_MULTI: got}, meta, START, END)
+    pd.testing.assert_frame_equal(full, filtered)
+
+
+def _write(tmp_path, df):
+    p = tmp_path / "std.parquet"
+    df.to_parquet(p, index=False)
+    return p
+
+
 # --- Trades + join ----------------------------------------------------------
 def test_bad_trades_rejected_and_true_duplicates_removed(result):
     t = result[1]["trades"]

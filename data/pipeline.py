@@ -107,6 +107,43 @@ def read_table(path: str | Path, id_columns: list[str]) -> pd.DataFrame:
     return df
 
 
+TRADE_COLUMNS = [S.TRADE_TOKEN_ID, S.TRADE_TIMESTAMP, S.TRADE_PRICE, S.TRADE_P_EVENT,
+                 S.TRADE_OUTCOME_SEQ, S.TRADE_USDC, S.TRADE_MAKER, S.TRADE_TAKER,
+                 S.TRADE_EXCHANGE_ROW]
+
+
+def read_trades(path: str | Path, tokens: set[str] | None = None) -> pd.DataFrame:
+    """Read v1 trades from a Parquet file or folder (or a CSV file), keeping memory low.
+
+    Only the columns the pipeline uses are loaded, and when `tokens` is given only trades
+    on those token IDs are kept (filtered while reading, before anything is in memory).
+    A full v1 day has millions of trades, so this matters for full-week runs.
+    """
+    path = Path(path)
+    if path.suffix.lower() == ".csv":
+        df = read_table(path, [S.TRADE_TOKEN_ID])
+        df = df[[c for c in TRADE_COLUMNS if c in df.columns]]
+    else:
+        import pyarrow.dataset as ds
+        dataset = ds.dataset(path, format="parquet")
+        names = set(dataset.schema.names)
+        filt = ds.field(S.TRADE_TOKEN_ID).isin(sorted(tokens)) if tokens is not None else None
+        df = dataset.to_table(columns=[c for c in TRADE_COLUMNS if c in names],
+                              filter=filt).to_pandas()
+        _check_ids_not_numeric(df, [S.TRADE_TOKEN_ID], path)
+    if tokens is not None:
+        df = df[df[S.TRADE_TOKEN_ID].astype("string").str.strip().isin(tokens)]
+    return df.reset_index(drop=True)
+
+
+def polybench_tokens(meta: pd.DataFrame) -> set[str]:
+    """Every token ID listed in PolyBench clob_token_ids (used to filter v1 while reading)."""
+    out = set()
+    for x in meta[S.META_TOKEN_IDS]:
+        out.update(t.strip() for t in (_parse_json_list(x) or []))
+    return out
+
+
 def read_polybench(path: str | Path) -> pd.DataFrame:
     """PolyBench markets (+ events.tags when reading the .db). IDs come back as strings."""
     path = Path(path)
@@ -522,12 +559,13 @@ def main(argv=None) -> None:
     a = p.parse_args(argv)
     if not (a.trades_standard or a.trades_multi):
         p.error("give --trades-standard and/or --trades-multi (normally both)")
+    meta = read_polybench(a.metadata)
+    tokens = polybench_tokens(meta)          # only load trades for PolyBench markets
     trades = {}
     if a.trades_standard:
-        trades[S.FOLDER_STANDARD] = read_table(a.trades_standard, [S.TRADE_TOKEN_ID])
+        trades[S.FOLDER_STANDARD] = read_trades(a.trades_standard, tokens)
     if a.trades_multi:
-        trades[S.FOLDER_MULTI] = read_table(a.trades_multi, [S.TRADE_TOKEN_ID])
-    meta = read_polybench(a.metadata)
+        trades[S.FOLDER_MULTI] = read_trades(a.trades_multi, tokens)
     stale = a.stale_after_hours if a.stale_after_hours and a.stale_after_hours > 0 else None
     feats, summary = run(trades, meta, a.start, a.end, stale)
     write_outputs(feats, summary, a.out)
