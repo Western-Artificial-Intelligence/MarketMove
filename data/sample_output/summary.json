@@ -1,0 +1,94 @@
+{
+  "schema": "MarketMove Data Schema DRAFT v0.1",
+  "window": {
+    "start": "2026-02-01T00:00:00Z",
+    "end": "2026-02-02T00:00:00Z"
+  },
+  "stale_after_hours": 1.0,
+  "trades": {
+    "trades_in_standard": 124,
+    "trades_in_multi": 96,
+    "trades_in": 220,
+    "exchange_rows_removed": 0,
+    "rejected_bad_token_id": 1,
+    "rejected_bad_timestamp": 0,
+    "rejected_price_outside_0_1": 1,
+    "rejected_p_event_outside_0_1": 0,
+    "rejected_usdc_not_positive": 1,
+    "duplicates_removed": 1,
+    "trades_clean": 216
+  },
+  "join_funnel": {
+    "markets_in": 8,
+    "markets_excluded_no_tokens": 1,
+    "markets_rejected_not_two_tokens": 1,
+    "markets_rejected_bad_token_id": 0,
+    "markets_rejected_token_in_multiple_markets": 2,
+    "markets_valid": 4,
+    "markets_no_end_date": 1,
+    "trades_matched": 205,
+    "trades_matched_no_side": 45,
+    "trades_outcome_seq_mismatch": 0,
+    "trade_tokens_without_market": 2,
+    "markets_without_trades": 0,
+    "markets_matched": 4,
+    "markets_matched_standard": 2,
+    "markets_matched_multi": 2,
+    "markets_matched_both": 0
+  },
+  "rows": {
+    "hours_in_window": 25,
+    "rows": 100,
+    "eligible_rows": 39,
+    "excluded_counts": {
+      "no_end_date": 25,
+      "after_close": 6,
+      "closes_within_6h": 6,
+      "no_price": 14,
+      "stale_price": 10
+    },
+    "rows_by_folder": {
+      "multi": 50,
+      "standard": 50
+    },
+    "eligible_by_folder": {
+      "multi": 26,
+      "standard": 13
+    },
+    "markets_with_rows": 4,
+    "events_with_rows": 3
+  },
+  "columns": [
+    "market_id",
+    "event_id",
+    "token_yes",
+    "token_no",
+    "T",
+    "question",
+    "category",
+    "source_folder",
+    "price",
+    "last_trade_ts",
+    "last_trade_age_s",
+    "price_dist_from_half",
+    "chg_1h_pp",
+    "chg_6h_pp",
+    "volatility_6h",
+    "volatility_24h",
+    "trades_1h",
+    "volume_usd_1h",
+    "trades_6h",
+    "volume_usd_6h",
+    "trades_24h",
+    "volume_usd_24h",
+    "hours_to_end",
+    "insufficient_history_1h",
+    "insufficient_history_6h",
+    "insufficient_history_24h",
+    "eligible",
+    "excluded_reason"
+  ],
+  "sprint1_reference_count": 639668,
+  "note": "Sprint 1 count was per token; this table is per market (YES only). Compare eligible_rows and rows only on the full Feb-2026 week of real data.",
+  "runtime_s": 0.205
+}
