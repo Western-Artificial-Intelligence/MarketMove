@@ -411,3 +411,24 @@ def test_cli_runs_with_polybench_db(tmp_path, fake):
     summary = json.loads((tmp_path / "out" / "summary.json").read_text())
     assert summary["rows"]["rows"] == 100
     assert summary["rows"]["eligible_rows"] > 0
+
+
+def test_exchange_rows_flagged_from_taker():
+    """MM-19: a trade whose taker is an exchange address is removed before pricing."""
+    import pandas as pd
+    import pipeline as P
+    import schema as S
+
+    tok = "1" * 76
+    raw = pd.DataFrame({
+        S.TRADE_TOKEN_ID: [tok, tok],
+        S.TRADE_TIMESTAMP: [1770336000, 1770336000],
+        S.TRADE_PRICE: [0.40, 0.90],
+        S.TRADE_USDC: [10.0, 10.0],
+        S.TRADE_MAKER: ["0xmaker1", "0xmaker2"],
+        S.TRADE_TAKER: ["0xsomeuser", "0xC5d563A36AE78145C45a50134d48A1215220f80a"],
+    })
+    df, report = P.clean_trades({S.FOLDER_STANDARD: raw})
+    assert report["exchange_rows_removed"] == 1
+    assert len(df) == 1
+    assert df["price"].iloc[0] == 0.40
