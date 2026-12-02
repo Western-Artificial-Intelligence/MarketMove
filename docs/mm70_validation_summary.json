@@ -1,0 +1,183 @@
+{
+  "ticket": "MM-70",
+  "source": {
+    "sample": "D:/Uni Shit/Western AI - MarketMove/sample_for_MM-19_v2.csv",
+    "trades": "D:/Uni Shit/Western AI - MarketMove/trades_for_MM-19.parquet"
+  },
+  "grain": "one row per market at its PolyBench snapshot T, YES side",
+  "sample": {
+    "tokens_in_sample": 9485,
+    "markets_in_sample": 5128,
+    "markets_with_both_sides": 4357,
+    "markets_with_one_side_only": 771,
+    "tokens_dropped_one_sided": 771,
+    "note": "Sprint 1 ran per token over all 9,485. Kristina's grain is per market with a YES and a NO token, so one-sided markets cannot be built."
+  },
+  "exchange_row_rule": {
+    "rows": 1790834,
+    "flagged_by_kristina": 719799,
+    "flagged_by_taker_rule": 719799,
+    "false_positives": 0,
+    "false_negatives": 0,
+    "exact_match": true,
+    "addresses": {
+      "0xC5d563A36AE78145C45a50134d48A1215220f80a": 369674,
+      "0x4bFb41d5B3570DeFd03C39a9A4D8dE6Bd8B8982E": 350125
+    },
+    "addresses_ever_seen_as_maker": 0,
+    "audit": {
+      "min_taker_rows": 50,
+      "candidates": [
+        {
+          "address": "0xc5d563a36ae78145c45a50134d48a1215220f80a",
+          "taker_rows": 369674,
+          "known": true
+        },
+        {
+          "address": "0x4bfb41d5b3570defd03c39a9a4d8de6bd8b8982e",
+          "taker_rows": 350125,
+          "known": true
+        }
+      ],
+      "unknown": []
+    }
+  },
+  "join": {
+    "markets_in": 4357,
+    "markets_excluded_no_tokens": 0,
+    "markets_rejected_not_two_tokens": 0,
+    "markets_rejected_bad_token_id": 0,
+    "markets_rejected_token_in_multiple_markets": 0,
+    "markets_valid": 4357,
+    "markets_no_end_date": 4357,
+    "trades_matched": 1002545,
+    "trades_matched_no_side": 397380,
+    "trades_outcome_seq_mismatch": 0,
+    "trade_tokens_without_market": 767,
+    "markets_without_trades": 0,
+    "markets_matched": 4357,
+    "markets_matched_standard": 4357,
+    "markets_matched_multi": 0,
+    "markets_matched_both": 0
+  },
+  "trades": {
+    "trades_in_standard": 1790834,
+    "trades_in": 1790834,
+    "exchange_rows_removed": 719799,
+    "rejected_bad_token_id": 0,
+    "rejected_bad_timestamp": 0,
+    "rejected_price_outside_0_1": 0,
+    "rejected_p_event_outside_0_1": 0,
+    "rejected_usdc_not_positive": 0,
+    "duplicates_removed": 36331,
+    "trades_clean": 1034704
+  },
+  "coverage": {
+    "rows": 4357,
+    "thresholds": {
+      "15min": {
+        "usable_rows": 1159,
+        "pct_of_all_rows": 0.266,
+        "markets": 1159,
+        "events": 475,
+        "excluded_counts": {
+          "no_price_at_t": 165,
+          "resolves_within_horizon": 192,
+          "no_price_at_horizon": 0,
+          "no_trade_in_horizon": 0,
+          "stale_horizon_price": 2841
+        },
+        "label_distribution": {
+          "UP": 215,
+          "FLAT": 709,
+          "DOWN": 235
+        },
+        "exactly_zero_move": 127,
+        "median_abs_move_pp": 0.6999964639997747,
+        "median_horizon_gap_s": 279.0
+      },
+      "30min": {
+        "usable_rows": 1626,
+        "pct_of_all_rows": 0.3732,
+        "markets": 1626,
+        "events": 629,
+        "excluded_counts": {
+          "no_price_at_t": 165,
+          "resolves_within_horizon": 192,
+          "no_price_at_horizon": 0,
+          "no_trade_in_horizon": 0,
+          "stale_horizon_price": 2374
+        },
+        "label_distribution": {
+          "UP": 290,
+          "FLAT": 997,
+          "DOWN": 339
+        },
+        "exactly_zero_move": 173,
+        "median_abs_move_pp": 0.6061609915985687,
+        "median_horizon_gap_s": 482.5
+      },
+      "60min": {
+        "usable_rows": 2154,
+        "pct_of_all_rows": 0.4944,
+        "markets": 2154,
+        "events": 791,
+        "excluded_counts": {
+          "no_price_at_t": 165,
+          "resolves_within_horizon": 192,
+          "no_price_at_horizon": 0,
+          "no_trade_in_horizon": 0,
+          "stale_horizon_price": 1846
+        },
+        "label_distribution": {
+          "UP": 384,
+          "FLAT": 1315,
+          "DOWN": 455
+        },
+        "exactly_zero_move": 239,
+        "median_abs_move_pp": 0.6000115851763967,
+        "median_horizon_gap_s": 776.5
+      }
+    },
+    "candidate_rows": 4000,
+    "reconciliation": {
+      "note": "rows with a usable horizon price but no price at T; they have no starting price so no delta can be computed. Counting them is the Sprint 1 2,314 vs 2,394 error (80 tokens). They are excluded here.",
+      "fresh_horizon_price_but_no_price_at_t": {
+        "15min": 7,
+        "30min": 15,
+        "60min": 36
+      }
+    },
+    "horizon_gap_s": {
+      "rows_with_any_horizon_price": 4357,
+      "median": 3519.0,
+      "p25": 783.0,
+      "p75": 9509.0,
+      "p95": 18276.399999999994
+    }
+  },
+  "dead_band_sweep": {
+    "usable_rows": 1626,
+    "+/-1.0pp": {
+      "UP": 0.1784,
+      "FLAT": 0.6132,
+      "DOWN": 0.2085
+    },
+    "+/-2.0pp": {
+      "UP": 0.1193,
+      "FLAT": 0.7442,
+      "DOWN": 0.1365
+    },
+    "+/-5.0pp": {
+      "UP": 0.0541,
+      "FLAT": 0.869,
+      "DOWN": 0.0769
+    }
+  },
+  "sprint1_reference": {
+    "tokens": 9485,
+    "usable_at_30min": 2314,
+    "staleness_table_at_30min": 2394,
+    "note": "per token, not comparable to the per-market counts above. Kept so the difference in grain is visible rather than assumed away."
+  }
+}
