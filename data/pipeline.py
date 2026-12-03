@@ -50,8 +50,9 @@ LIMITATIONS
     - Schema is DRAFT v0.1; names may still change (only schema.py would change).
     - "Close" uses PolyBench's scheduled end_date (end_ts), not the actual resolution time.
     - Exchange-side records (Decision H): rows whose taker is one of EXCHANGE_TAKERS
-  (from Munadir, MM-19) are removed before pricing and activity features. If the
-  input already has an exchange_row column, that column is used instead.
+      (from Munadir, MM-19) are removed before pricing and activity features. If the
+      input also has an exchange_row column, it must agree with the taker rule or the
+      pipeline stops with an error.
     - Not yet run on real data, so counts have not been compared with Sprint 1's 639,668.
     - No order-book features (historical order books are not available at arbitrary T).
 
@@ -208,12 +209,21 @@ def _parse_json_list(x) -> list | None:
 # 1. Clean trades (schema section 3)
 # ---------------------------------------------------------------------------
 def _exchange_flag(raw: pd.DataFrame) -> pd.Series:
-    """Use the input's exchange_row column if it has one; otherwise derive it from taker."""
-    if S.TRADE_EXCHANGE_ROW in raw.columns:
-        return raw[S.TRADE_EXCHANGE_ROW].astype("boolean").fillna(False).astype(bool)
+    """Derive the flag from taker. If the input also carries exchange_row, they must agree."""
     if S.TRADE_TAKER in raw.columns:
         taker = raw[S.TRADE_TAKER].astype("string").str.strip().str.lower()
-        return taker.isin(EXCHANGE_TAKERS).fillna(False).astype(bool)
+        derived = taker.isin(EXCHANGE_TAKERS).fillna(False).astype(bool)
+        if S.TRADE_EXCHANGE_ROW in raw.columns:
+            given = raw[S.TRADE_EXCHANGE_ROW].astype("boolean").fillna(False).astype(bool)
+            if not given.equals(derived):
+                raise AssertionError(
+                    f"exchange_row disagrees with the taker rule on "
+                    f"{int((given != derived).sum())} rows. Either the file's flag is stale "
+                    f"or EXCHANGE_TAKERS is missing an address; run "
+                    f"exchange_rows.find_exchange_candidates().")
+        return derived
+    if S.TRADE_EXCHANGE_ROW in raw.columns:
+        return raw[S.TRADE_EXCHANGE_ROW].astype("boolean").fillna(False).astype(bool)
     return pd.Series(False, index=raw.index)
 
 

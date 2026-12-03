@@ -360,7 +360,9 @@ def test_exchange_rows_are_removed_when_flagged(fake):
     flagged = {f: df.copy() for f, df in trades.items()}
     m = flagged[S.FOLDER_MULTI]
     # flag C's 14:00 NO trade as exchange-side: the 14:00 price must fall back to the 13:30 trade
-    m[S.TRADE_EXCHANGE_ROW] = (m[S.TRADE_TOKEN_ID] == C_NO) & (m[S.TRADE_TIMESTAMP] == _secs("2026-02-01T14:00:00Z"))
+    is_ex = (m[S.TRADE_TOKEN_ID] == C_NO) & (m[S.TRADE_TIMESTAMP] == _secs("2026-02-01T14:00:00Z"))
+    m.loc[is_ex, S.TRADE_TAKER] = "0xC5d563A36AE78145C45a50134d48A1215220f80a"  # exchange taker (MM-19)
+    m[S.TRADE_EXCHANGE_ROW] = is_ex  # flag must agree with the taker rule
     feats, summary = P.run(flagged, meta, START, END)
     assert summary["trades"]["exchange_rows_removed"] == 1
     r = row(feats, "1006", "2026-02-01T14:00:00Z")
@@ -432,3 +434,24 @@ def test_exchange_rows_flagged_from_taker():
     assert report["exchange_rows_removed"] == 1
     assert len(df) == 1
     assert df["price"].iloc[0] == 0.40
+
+
+def test_exchange_flag_disagreement_raises():
+    """If the input's exchange_row disagrees with the taker rule, stop instead of trusting it."""
+    import pandas as pd
+    import pytest
+    import pipeline as P
+    import schema as S
+
+    tok = "1" * 76
+    raw = pd.DataFrame({
+        S.TRADE_TOKEN_ID: [tok, tok],
+        S.TRADE_TIMESTAMP: [1770336000, 1770336000],
+        S.TRADE_PRICE: [0.40, 0.90],
+        S.TRADE_USDC: [10.0, 10.0],
+        S.TRADE_MAKER: ["0xmaker1", "0xmaker2"],
+        S.TRADE_TAKER: ["0xsomeuser", "0xC5d563A36AE78145C45a50134d48A1215220f80a"],
+        S.TRADE_EXCHANGE_ROW: [False, False],  # stale flag: misses the exchange taker
+    })
+    with pytest.raises(AssertionError, match="disagrees with the taker rule"):
+        P.clean_trades({S.FOLDER_STANDARD: raw})
