@@ -1,0 +1,173 @@
+audit_id,group,snapshot_id,market_id,event_id,event_title,question,outcomes,market_end_date,event_tags,t_utc,snapshot_timestamp_raw,looks_repaired,later_than_newer_rows_min,settled_at_snapshot,resolves_in_window,strict,market_prices_snapshot,has_order_book,p_t,p_t6h,label_delta,trades_in_window,winning_outcome,resolution_source,resolved_at,n_articles,market_description
+R01,settled,2878,581644,39836,French election called by...?,French election called by September 15?,"[""Yes"", ""No""]",2025-09-15T00:00:00Z,"[""Politics"", ""Elections"", ""World""]",2026-02-06 19:20:46,2026-02-06 19:20:46,False,-0.1,True,False,False,"[""0"", ""1""]",False,,,,0,No,,2025-09-16 06:23:28+00,3,"This market will resolve to ""Yes"" if the date of the next French legislative election is declared by September 15, 2025, 11:59 PM ET. Otherwise, this market will resolve to ""No"".
+
+For this market to resolve to ""Yes"" it is only necessary that the election date be declared, not that the election actually occur within the market timeframe.
+
+The primary resolution source for this market will be official information from the government of the France, however a consensus of credible reporting will also be used.
+"
+R02,settled,8848,1332499,198280,Highest temperature in Atlanta on February 6?,Will the highest temperature in Atlanta be between 58-59°F on February 6?,"[""Yes"", ""No""]",2026-02-06T12:00:00Z,"[""Climate & Science""]",2026-02-07 16:40:15,2026-02-07 16:40:15,False,-0.2,True,False,False,"[""0.14"", ""0.86""]",False,0.0010000000000000009,0.0010000000000000009,0.0,0,No,https://www.wunderground.com/history/daily/us/ga/atlanta/KATL,2026-02-06 22:21:27+00,3,"This market will resolve to the temperature range that contains the highest temperature recorded at the Hartsfield-Jackson International Airport Station in degrees Fahrenheit on 6 Feb '26.
+
+The resolution source for this market will be information from Wunderground, specifically the highest temperature recorded for all times on this day by the Forecast for the Hartsfield-Jackson International Airport Station once information is finalized, available here: https://www.wunderground.com/history/daily/us/ga/atlanta/KATL.
+
+To toggle between Fahrenheit and Celsius, click the gear icon next to the search bar and switch the Temperature setting between °F and °C.
+
+This market can not resolve to ""Yes"" until all data for this date has been finalized.
+
+The resolution source for this market measures temperatures to whole degrees Fahrenheit (eg, 21°F). Thus, this is the level of precision that will be used when resolving the market.
+
+Any revisions to temperatures recorded after data is finalized for this market's timeframe will not be considered for this market's resolution."
+R03,settled,10262,1344932,195421,LoL: KT Rolster vs DN Freecs (BO3) - LCK Cup Play-In,Total Kills Over/Under 32.5 in Game 1?,"[""Over"", ""Under""]",2026-02-06T16:45:00Z,"[""Sports""]",2026-02-08 11:36:36,2026-02-08 11:36:36,False,-0.0,True,False,False,"[""0.9995"", ""0.0005""]",False,,0.99,,0,Over,https://www.twitch.tv/lck,2026-02-06 15:40:31+00,2,"In the upcoming match between KT Rolster and DN SOOPers in the LCK Cup Play-In, scheduled for February 6 at 5:45AM ET:
+
+This market is about the total kills in Game 1.
+
+This market will resolve to ""Over"" if the total kills in Game 1 is 33 or more. Otherwise, it will resolve to ""Under"".
+
+If the match is canceled (not played at all) or is delayed beyond 7 days from the scheduled date, this market will resolve to 50-50.
+
+If Game 1 is never played due to forfeit, disqualification, or walkover, this market will resolve to 50-50.
+
+If Game 1 begins but is not completed, this market will resolve to 50-50.
+
+If Game 1 is remade, resolution will be based on the total kills in the remade game only."
+R04,settled,31096,1276812,190244,Sheffield United FC vs. Middlesbrough FC - More Markets,Sheffield United FC vs. Middlesbrough FC: O/U 4.5,"[""Over"", ""Under""]",2026-02-09T20:00:00Z,"[""Sports""]",2026-02-11 10:19:33,2026-02-11 10:19:33,False,-0.2,True,False,False,"[""0.16"", ""0.84""]",False,,0.0010000000000000009,,0,Under,https://www.efl.com/,2026-02-10 00:26:41+00,3,"In the upcoming EFL Championship game between Sheffield United FC and Middlesbrough FC, scheduled for February 9 at 3:00 PM ET:
+
+This market will resolve to ""Over"" if Sheffield United FC and Middlesbrough FC combine to score 5 or more goals in this game.
+
+If the combined total is less than 5, this market will resolve to ""Under"".
+
+If the game is postponed, this market will remain open until the game has been completed. If the game is canceled entirely, with no make-up game, this market will resolve 50–50.
+
+If the game is started but not completed, this market will resolve according to the official final score published on efl.com. This market refers only to the outcome within the first 90 minutes of regular play plus stoppage time."
+R05,strict,5176,1317225,196272,What price will XRP hit February 2-8?,Will XRP reach $2.20 February 2-8?,"[""Yes"", ""No""]",2026-02-09T05:00:00Z,"[""Crypto"", ""Finance""]",2026-02-07 04:26:20,2026-02-07 04:26:20,False,-0.2,False,False,True,"[""0.0015"", ""0.9985""]",True,0.001,0.002,0.001,8,No,,2026-02-09 07:07:05+00,3,"This market will immediately resolve to ""Yes"" if any Binance 1-minute candle for XRP/USDT during the date range specified in the title (from 12:00 AM ET on the first date to 11:59 PM ET on the last) has a final ""High"" price equal to or greater than the price specified in the title. Otherwise, this market will resolve to ""No"".
+
+The resolution source for this market is Binance, specifically the XRP/USDT ""High"" prices available at https://www.binance.com/en/trade/XRP_USDT, with the chart settings on ""1m"" candles selected on the top bar.
+
+Please note that the outcome of this market depends solely on the price data from the Binance XRP/USDT trading pair. Prices from other exchanges, different trading pairs, or spot markets will not be considered for the resolution of this market."
+R06,strict,3247,1122556,147359,U.S. x Iran Military Engagement by...?,"U.S. x Iran Military Engagement by June 30, 2026?","[""Yes"", ""No""]",2026-06-30T00:00:00Z,"[""Politics"", ""Geopolitics"", ""World""]",2026-02-06 20:36:07,2026-02-06 20:36:07,False,-0.6,False,False,True,"[""0.53"", ""0.47""]",True,0.54,0.5399999999999999,-1.1102230246251565e-16,7,,,,3,"This market will resolve to ""Yes"" if there is a military engagement between the military forces of the United States of America and Iran between market creation and the listed date, 11:59 PM ET. Otherwise, this market will resolve to ""No"".
+
+A ""military engagement"" is defined as any incident involving the use of force such as missile strikes, artillery fire, exchange of gunfire, or other forms of direct military engagement between US and Iranian military forces. Non-violent actions, such as warning shots, artillery fire into uninhabited areas, or missile launches that land in territorial waters or pass through airspace, will not qualify for a ""Yes"" resolution. Intentional ship ramming that results in significant damage to (e.g., a hole in the hull) or the sinking of a military ship by another will count toward a ""Yes"" resolution; however, minor damage (scrapes, dents) will not. Any U.S. military kinetic strike that impacts Iranian land territory will qualify for a “Yes” resolution. 
+
+Missiles or drones which are intercepted and surface-to-air missile strikes will not be sufficient for a ""Yes"" resolution, regardless of whether they land on adversarial territory or cause damage.
+
+Note: the U.S. Coast Guard is a branch of the U.S. Armed Forces; the Iranian Law Enforcement Command is a branch of the Iranian Armed Forces; all sub-branches of the Artesh, Islamic Revolutionary Guard Corps (including the Basij), and Law Enforcement Command are part of the Iranian Armed forces.
+
+The resolution source for this market will be a consensus of credible reporting."
+R07,strict,4248,693687,86364,LoL: LPL 2026 Season Winner,Will Weibo Gaming win the LPL 2026 season?,"[""Yes"", ""No""]",2026-12-31T00:00:00Z,"[""Sports""]",2026-02-07 02:46:03,2026-02-07 02:46:03,False,-0.0,False,False,True,"[""0.045"", ""0.955""]",True,0.039999999999999994,0.04,6.938893903907228e-18,2,,,,2,"This market will resolve according to the winner of the League of Legends Pro League (LPL) 2026 season.
+
+If the 2026 LPL season is postponed after December 31, 2026 11:59 PM ET, canceled, or a winner has not been declared in this timeframe, this market will resolve to “Other”.
+
+If multiple teams are declared winner, this market will resolve in favor of the team whose listed team name comes first alphabetically.
+
+The resolution source for this market will be official information from the LPL league organizers; however, a consensus of credible reporting may also be used."
+R08,strict,1734,553830,27829,2026 NHL Stanley Cup Champion ,Will the Tampa Bay Lightning win the 2026 NHL Stanley Cup?,"[""Yes"", ""No""]",2026-06-30T00:00:00Z,"[""Sports""]",2026-02-06 17:09:37,2026-02-06 17:09:37,False,-0.0,False,False,True,"[""0.1365"", ""0.8635""]",True,0.13000001031621256,0.14200000538413288,0.011999995067920322,44,,,,3,"This market will resolve to “Yes” if the Tampa Bay Lightning win the 2026 NHL Stanley Cup. Otherwise, this market will resolve to “No”.
+
+This market will resolve to “No” if it becomes impossible for this team to win the 2026 NHL Stanley Cup based off the rules of the NHL.
+
+The resolution source for this market will be information from the NHL.
+"
+R09,strict,122,553885,27830,2026 NBA Champion,Will the Washington Wizards win the 2026 NBA Finals?,"[""Yes"", ""No""]",2026-07-01T00:00:00Z,"[""Sports""]",2026-02-06 15:14:56,2026-02-06 15:14:56,False,-11.7,False,False,True,"[""0.0015"", ""0.9985""]",True,0.0019999999999999996,0.001,-0.0009999999999999996,51,,,,3,"This market will resolve to “Yes” if the Washington Wizards win the 2026 NBA Finals. Otherwise, this market will resolve to “No”.
+
+This market will resolve to “No” if it becomes impossible for this team to win the 2026 NBA Finals based off the rules of the NBA.
+
+The resolution source for this market will be information from the NBA."
+R10,strict,2689,1114183,38901,Will Russia capture Rodynske by...?,Will Russia capture Rodynske by February 28?,"[""Yes"", ""No""]",2025-12-31T22:00:00Z,"[""Geopolitics"", ""World"", ""Politics""]",2026-02-06 18:51:16,2026-02-06 18:51:16,False,-0.0,False,False,True,"[""0.305"", ""0.695""]",True,0.31999999999999995,0.28750000000000003,-0.03249999999999992,27,,,,3,"This market will resolve to “Yes” if, according to the ISW map, Russia captures the intersection between T-05-15 and Shakhtarskoi Slavy vulytsia located in Rodyns'ke by February 28, 2026, at 11:59 PM ET.
+
+The intersection station will be considered captured if any part of the intersection is shaded red on the ISW map (https://storymaps.arcgis.com/stories/36a7f6a6f5a9448496de641cf64bd375) by the resolution date. If the area is not shaded red by February 28, 2026, 11:59 PM ET, the market will resolve to “No”.
+
+For any change on the ISW map to qualify for this market’s resolution, the relevant shading indicating Russian control must persist through the next full ISW daily update cycle. If ISW skips a day, shading must persist until the next finalized ISW update is published, regardless of the date. Any continuous shading which reflects either “Assessed Russian Control”, “Assessed Russian Advance In Ukraine”, or “Assessed Russian Gains in the Past 24 Hours” will qualify. “Assessed Russian Infiltration Areas in Ukraine” will not qualify.
+
+If Russia comes into control of this territory as a result of a negotiated settlement, this will qualify for a 'Yes' resolution, regardless of whether it is shaded red in the ISW map. An announcement of a negotiated settlement which gives Russia de jure control will not qualify. Actual control must be established.
+
+Once Russia captures the intersection, any subsequent loss of control will not be considered towards the resolution of this market.
+
+Intersection Location: https://polymarket-upload.s3.us-east-2.amazonaws.com/rodynske+intersection+zoom.png
+
+Intersection Location in Rodyns'ke: https://polymarket-upload.s3.us-east-2.amazonaws.com/rodynske+intersection.png
+
+Rodyns'ke location: https://polymarket-upload.s3.us-east-2.amazonaws.com/rodynske.jpeg
+
+Location on Google maps:  https://maps.app.goo.gl/oFYUB5RUaKXaPvVT9
+
+The primary resolution source for this market will be the ISW Ukraine map. If the ISW map is rendered unavailable, information from DeepStateMap (https://deepstatemap.live/) may be used. If information from both the ISW and DeepStateMap are rendered permanently unavailable, a consensus of credible reporting may be used.
+
+Note: Any temporary glitches or errors in the map will not be considered."
+R11,strict,7830,555788,28829,Who will perform at 2026 Pro Football Championship halftime show?,Will Charli XCX perform during the Super Bowl LX halftime show?,"[""Yes"", ""No""]",2026-02-09T00:00:00Z,"[""Sports"", ""Culture"", ""Elections""]",2026-02-07 13:14:20,2026-02-07 13:14:20,False,-0.0,False,False,True,"[""0.0285"", ""0.9715""]",True,0.04,0.050000000000000044,0.010000000000000044,14,No,,2026-02-09 06:52:11+00,3,"This market will resolve to ""Yes"" if Charli XCX performs live and in person during the Super Bowl LX halftime show currently scheduled for February 8, 2026. Otherwise, this market will resolve to ""No.""
+
+If this event is cancelled or otherwise delayed beyond March 31, 2026, 11:59 PM ET, this market will resolve to ""No"".
+
+The primary resolution source for this market will be footage of the Super Bowl LIX halftime show, however a consensus of credible reporting will also be used."
+R12,strict,17851,1290357,192210,Sunderland AFC vs. Liverpool FC - More Markets,Sunderland AFC vs. Liverpool FC: O/U 2.5,"[""Over"", ""Under""]",2026-02-11T20:15:00Z,"[""Sports""]",2026-02-09 13:38:05,2026-02-09 13:38:05,False,-0.2,False,False,True,"[""0.535"", ""0.465""]",True,0.51,0.54,0.030000000000000027,1,Under,https://www.premierleague.com/,2026-02-12 00:45:59+00,3,"In the upcoming Premier League game between Sunderland AFC and Liverpool FC, scheduled for February 11 at 3:15 PM ET:
+
+This market will resolve to ""Over"" if Sunderland AFC and Liverpool FC combine to score 3 or more goals in this game.
+
+If the combined total is less than 3, this market will resolve to ""Under"".
+
+If the game is postponed, this market will remain open until the game has been completed. If the game is canceled entirely, with no make-up game, this market will resolve 50–50.
+
+If the game is started but not completed, this market will resolve according to the official final score published on premierleague.com. This market refers only to the outcome within the first 90 minutes of regular play plus stoppage time."
+R13,strict,1104,1107306,143633,US strike on Colombia by...?,US strike on Colombia by March 31?,"[""Yes"", ""No""]",2026-01-31T00:00:00Z,"[""Geopolitics"", ""Politics"", ""World""]",2026-02-06 16:26:08,2026-02-06 16:26:08,False,-0.0,False,False,True,"[""0.041"", ""0.959""]",False,0.038,0.038,0.0,2,,,,2,"This market will resolve to ""Yes"" if a US-initiated drone, missile, or air strike on the soil of Colombia is announced or credibly reported to have occurred by the listed date ET. Otherwise, this market will resolve to ""No"".
+
+For the purposes of this market, a qualifying ""strike"" is defined as the use of aerial bombs, drones, or missiles (including FPV and ATGM strikes as well as cruise or ballistic missiles) launched by any United States operatives, including military forces, intelligence agencies, or other U.S. government operatives, that physically impact ground territory within the listed country.
+
+A strike on any area within the terrestrial territory (including rivers, lakes, ports, but excluding territorial sea) of the listed country counts.
+
+Missiles or drones that are intercepted and surface-to-air missile strikes will not be sufficient for a ""Yes"" resolution, regardless of whether they land territory or cause damage.
+
+Actions such as artillery fire, small arms fire, ground incursions, naval shelling, or cyberattacks will not qualify.
+
+Any strike occurring during this market’s timeframe that is claimed by either Donald Trump or the U.S. government will qualify.
+
+The primary resolution source will be a consensus of credible reporting.
+
+This market will remain open until the end of the second day after the resolution time. If the date/time of a qualifying strike cannot be confirmed by a consensus of credible reporting by that time, it will resolve to ""No"" regardless of whether a strike was later confirmed to have taken place."
+R14,strict,5899,614770,50389,Oscars 2026: Best Film Editing Winner,Will Sentimental Value win Best Film Editing at the 98th Academy Awards?,"[""Yes"", ""No""]",2026-03-15T00:00:00Z,"[""Culture"", ""Mentions""]",2026-02-07 06:48:10,2026-02-07 06:48:10,False,-0.4,False,False,True,"[""0.006"", ""0.994""]",True,0.009111110556619494,0.011846153846153847,0.0027350432895343526,13,,,,3,"The Academy Awards are presented annually by the Academy of Motion Picture Arts and Sciences (AMPAS) to honor outstanding artistic and technical achievements in film. For the 98th Academy Awards in 2026, nominations are scheduled to be announced on January 22, followed by the ceremony on March 15, 2026.
+
+This market will resolve according to the listed movie that wins the 98th Academy Award for Best Film Editing. 
+
+If a film is not officially nominated for the Academy Award for Best Film Editing when the 2026 nominees are announced, the corresponding market will immediately resolve to ""No"".
+
+In case of a tie for the winner, this market will resolve in favor of the nominated film whose listed name comes first in alphabetical order.
+
+If, for any reason, no winner is declared by June 30, 2026, 11:59 PM ET,  this market will resolve to ""Other"".
+
+The primary resolution source for this market will be official information from the Academy Awards and AMPAS, including data from their website (e.g., https://www.oscars.org/) and the live broadcast of the award ceremony; however, a consensus of credible reporting may also be used."
+R15,strict,5260,1242304,181337,Oscars 2026: Best International Feature Film Winner,Will Sirāt win Best International Feature Film at the 98th Academy Awards?,"[""Yes"", ""No""]",2026-03-15T00:00:00Z,"[""Culture"", ""World""]",2026-02-07 04:41:26,2026-02-07 04:41:26,False,-1.5,False,False,True,"[""0.0065"", ""0.9935""]",True,0.004,0.005499997350442473,0.001499997350442473,2,,,,3,"The Academy Awards are presented annually by the Academy of Motion Picture Arts and Sciences (AMPAS) to honor outstanding artistic and technical achievements in film. For the 98th Academy Awards in 2026, nominations are scheduled to be announced on January 22, followed by the ceremony on March 15, 2026.
+
+This market will resolve according to the listed movie that wins the 98th Academy Award for Best International Feature Film. 
+
+If a film is not officially nominated for the Academy Award for Best International Feature Film when the 2026 nominees are announced, the corresponding market will immediately resolve to ""No"".
+
+In case of a tie for the winner, this market will resolve in favor of the nominated film whose listed name comes first in alphabetical order.
+
+If, for any reason, no winner is declared by June 30, 2026, 11:59 PM ET,  this market will resolve to ""Other"".
+
+The primary resolution source for this market will be official information from the Academy Awards and AMPAS, including data from their website (e.g., https://www.oscars.org/) and the live broadcast of the award ceremony; however, a consensus of credible reporting may also be used."
+R16,strict,1731,1145544,153953,Kristi Noem out by March 31?,Kristi Noem out by March 31?,"[""Yes"", ""No""]",2026-03-31T00:00:00Z,"[""Politics"", ""Elections""]",2026-02-06 17:09:19,2026-02-06 17:09:19,False,-0.0,False,False,True,"[""0.115"", ""0.885""]",True,0.11,0.1100000000000001,9.71445146547012e-17,2,,,,3,"This market will resolve to “Yes” if Kristi Noem ceases to be the Secretary of Homeland Security for any period of time between market creation and March 31, 2026, 11:59 PM ET. Otherwise, this market will resolve to “No”.
+
+An announcement of Noem's resignation/removal before this market's end date will immediately resolve this market to ""Yes"", regardless of when the announced resignation/removal goes into effect.
+
+The resolution source for this market will be official information from the Trump administration, however a consensus of credible reporting may also be used."
+R17,strict,5911,1259978,186059,Wolverhampton Wanderers FC vs. Chelsea FC,Will Wolverhampton Wanderers FC win on 2026-02-07?,"[""Yes"", ""No""]",2026-02-07T15:00:00Z,"[""Sports""]",2026-02-07 06:50:33,2026-02-07 06:50:33,False,-0.5,False,False,True,"[""0.185"", ""0.815""]",True,0.17000000018693695,0.16000000942056242,-0.009999990766374534,215,No,https://www.premierleague.com/,2026-02-07 20:52:25+00,3,"In the upcoming game, scheduled for February 7, 2026
+If Wolverhampton Wanderers FC wins, this market will resolve to ""Yes"".
+Otherwise, this market will resolve to ""No"".
+If the game is postponed, this market will remain open until the game has been completed.
+If the game is canceled entirely, with no make-up game, this market will resolve ""No"".
+This market refers only to the outcome within the first 90 minutes of regular play plus stoppage time."
+R18,strict,80,559671,30829,Democratic Presidential Nominee 2028,Will Zohran Mamdani win the 2028 Democratic presidential nomination?,"[""Yes"", ""No""]",2028-11-07T00:00:00Z,"[""Politics"", ""Elections""]",2026-02-06 15:07:22,2026-02-06 15:07:22,False,-0.0,False,False,True,"[""0.0105"", ""0.9895""]",True,0.01,0.011,0.0009999999999999992,23,,,,2,"This market will resolve to “Yes” if the named individual wins and accepts the 2028 nomination of the Democratic Party for U.S. president. Otherwise, this market will resolve to “No”.
+
+The resolution source for this market will be a consensus of official Democratic Party sources.
+
+Any replacement of the democratic nominee before election day will not change the resolution of the market."
+R19,strict,6036,788845,95128,What songs will be played at the 2026 Pro Football Championship halftime show?,Will MIA be played at the Super Bowl halftime show?,"[""Yes"", ""No""]",2026-02-08T00:00:00Z,"[""Sports"", ""Culture""]",2026-02-07 07:15:52,2026-02-07 07:15:52,False,-0.1,False,False,True,"[""0.4865"", ""0.5135""]",True,0.396499993690378,0.35999998439999936,-0.036500009290378665,1,No,,2026-02-09 06:47:21+00,3,"This market will resolve to ""Yes"" if the listed song is played by any performer during the Super Bowl LX halftime show currently scheduled for February 8, 2026. Otherwise, this market will resolve to ""No.""
+
+To qualify as ""played"" a performer must sing at least some of the lyrics of a specified song during this event.
+
+If this event is cancelled or otherwise delayed beyond March 31, 2026, 11:59 PM ET, this market will resolve to ""No"".
+
+The primary resolution source for this market will be footage of the Super Bowl LIX halftime show, however a consensus of credible reporting will also be used."
+R20,strict,16573,1213784,172641,Feyenoord Rotterdam vs. Go Ahead Eagles,Will Go Ahead Eagles win on 2026-02-15?,"[""Yes"", ""No""]",2026-02-15T11:15:00Z,"[""Sports""]",2026-02-09 09:08:54,2026-02-09 09:08:54,False,-0.1,False,False,True,"[""0.15"", ""0.85""]",True,0.09999999999999999,0.1449999567307609,0.04499995673076092,2,No,https://eredivisie.nl/competitie/speelschema,2026-02-15 16:38:39+00,3,"In the upcoming game, scheduled for February 15, 2026
+If Go Ahead Eagles wins, this market will resolve to ""Yes"".
+Otherwise, this market will resolve to ""No"".
+If the game is postponed, this market will remain open until the game has been completed.
+If the game is canceled entirely, with no make-up game, this market will resolve ""No"".
+This market refers only to the outcome within the first 90 minutes of regular play plus stoppage time."
