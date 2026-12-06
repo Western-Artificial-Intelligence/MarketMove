@@ -102,6 +102,7 @@ In a binary market the NO token is the mirror of YES (NO ≈ 1 − YES), so a NO
 | `question`, `category` | string | no/yes | Market info |
 | `source_folder` | string | no | `standard` / `multi` |
 | `price` | float [0,1] | yes | YES probability: `p_event` of the last trade on either token at or before `T` |
+| `price_dist_from_half` | float [0, 0.5] | yes | How far `price` is from 0.50, likely `abs(price - 0.5)`. **OPEN:** confirm definition with Kristina |
 | `last_trade_ts` | timestamp UTC | yes | Time of that trade; must be `<= T` |
 | `last_trade_age_s` | float ≥ 0 | yes | `T - last_trade_ts` in seconds |
 | `chg_1h_pp`, `chg_6h_pp` | float | yes | Price change over the past 1h / 6h, in pp *(renamed from `ret_*`)* |
