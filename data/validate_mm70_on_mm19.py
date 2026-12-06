@@ -140,17 +140,26 @@ def build_snapshot_frame(markets: pd.DataFrame, mt: pd.DataFrame,
     snap[S.T] = snap[S.MARKET_ID].map(t_by_market)
     snap = snap.dropna(subset=[S.T]).reset_index(drop=True)
 
-    at_t = P.price_at(mt, snap[S.MARKET_ID], snap[S.T])
-    snap[S.PRICE] = at_t[S.PRICE].values
-    snap[S.LAST_TRADE_TS] = at_t[S.LAST_TRADE_TS].values
-    snap[S.LAST_TRADE_AGE_S] = at_t[S.LAST_TRADE_AGE_S].values
+    # .reset_index, not .values: .values on a tz-aware column drops the timezone, which
+    # wrote a tz-naive last_trade_ts into the output Parquet. Nick's MM-72 validator found
+    # it. Third time this pattern has bitten in MM-70/71, hence the comment rather than a
+    # silent fix.
+    at_t = P.price_at(mt, snap[S.MARKET_ID], snap[S.T]).reset_index(drop=True)
+    snap[S.PRICE] = at_t[S.PRICE]
+    snap[S.LAST_TRADE_TS] = at_t[S.LAST_TRADE_TS]
+    snap[S.LAST_TRADE_AGE_S] = at_t[S.LAST_TRADE_AGE_S]
 
     # The sample carries no end_date, only the resolves_within_6h flag PolyBench derived.
     # excluded_reason is the documented fallback labels._resolves_within_horizon reads.
-    snap[S.EXCLUDED_REASON] = pd.Series(
-        snap[S.MARKET_ID].map(resolves).fillna(False).map(
-            {True: S.EXCL_CLOSES_6H, False: pd.NA}), dtype="string")
-    snap[S.ELIGIBLE] = snap[S.EXCLUDED_REASON].isna() & snap[S.PRICE].notna()
+    #
+    # Ordered the same way Kristina's pipeline orders them, and a row with no price at T
+    # gets EXCL_NO_PRICE rather than being left eligible=False with a null reason. The
+    # schema rule is that every ineligible row carries a reason; 165 rows here broke it.
+    reason = snap[S.MARKET_ID].map(resolves).fillna(False).map(
+        {True: S.EXCL_CLOSES_6H, False: pd.NA})
+    reason = reason.where(reason.notna() | snap[S.PRICE].notna(), S.EXCL_NO_PRICE)
+    snap[S.EXCLUDED_REASON] = pd.Series(reason, dtype="string")
+    snap[S.ELIGIBLE] = snap[S.EXCLUDED_REASON].isna()
     return snap
 
 
