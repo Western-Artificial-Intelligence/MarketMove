@@ -1,0 +1,11 @@
+# Pipeline run outputs. The input data files are large and live outside the repo;
+# keep generated Parquet out of git too. data/sample_output/ is committed on purpose.
+output/
+mm70_validation/
+
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+.DS_Store
