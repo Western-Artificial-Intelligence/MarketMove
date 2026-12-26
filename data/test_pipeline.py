@@ -268,8 +268,9 @@ def test_price_is_last_trade_on_either_token(result, mt):
 def test_excluded_reasons(result):
     f = result[0]
     reason = lambda m, t: row(f, m, t)[S.EXCLUDED_REASON]
-    r12 = reason("1001", "2026-02-01T12:00:00Z")                         # exactly 6h before close
-    assert pd.isna(r12) or r12 not in (S.EXCL_AFTER_CLOSE, S.EXCL_CLOSES_6H)
+    r11 = reason("1001", "2026-02-01T11:00:00Z")                         # 7h before close
+    assert pd.isna(r11) or r11 not in (S.EXCL_AFTER_CLOSE, S.EXCL_CLOSES_6H)
+    assert reason("1001", "2026-02-01T12:00:00Z") == S.EXCL_CLOSES_6H      # exactly 6h (schema 6a)
     assert reason("1001", "2026-02-01T13:00:00Z") == S.EXCL_CLOSES_6H
     assert reason("1001", "2026-02-01T18:00:00Z") == S.EXCL_CLOSES_6H      # at close
     assert reason("1001", "2026-02-01T19:00:00Z") == S.EXCL_AFTER_CLOSE

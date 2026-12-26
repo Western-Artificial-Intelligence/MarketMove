@@ -80,7 +80,7 @@ SPRINT1_REFERENCE_COUNT = 639_668
 WINDOWS_H = (1, 6, 24)          # trade-count / volume / history-flag windows
 CHANGE_WINDOWS_H = (1, 6)       # price-change windows
 VOL_WINDOWS_H = (6, 24)         # volatility lookbacks
-CLOSE_BUFFER_H = 6              # closes_within_6h
+CLOSE_BUFFER_H = 6              # closes_within_6h: end_ts <= T + 6h (inclusive)
 STALE_AFTER_H = 1.0             # stale_price: no trade within this many hours of T (draft proposal)
 _TS_UNIT = "ns"                 # one datetime resolution everywhere (merge_asof needs it)
 KEY = S.MARKET_ID               # rows are per market
@@ -438,7 +438,7 @@ def build_snapshots(mt: pd.DataFrame, markets: pd.DataFrame, start, end,
     rules = [
         (S.EXCL_NO_END_DATE, snap[S.END_TS].isna()),
         (S.EXCL_AFTER_CLOSE, snap[S.T] > snap[S.END_TS]),
-        (S.EXCL_CLOSES_6H, (snap[S.END_TS] - snap[S.T]) < pd.Timedelta(hours=CLOSE_BUFFER_H)),
+        (S.EXCL_CLOSES_6H, (snap[S.END_TS] - snap[S.T]) <= pd.Timedelta(hours=CLOSE_BUFFER_H)),
         (S.EXCL_NO_PRICE, snap[S.LAST_TRADE_TS].isna()),
     ]
     if stale_after_hours is not None:
