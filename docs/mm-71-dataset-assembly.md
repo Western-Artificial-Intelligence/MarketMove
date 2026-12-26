@@ -4,22 +4,35 @@ Combines Kristina's hourly snapshots and market-state features (MM-68/69) with t
 six-hour labels (MM-70) into one reproducible dataset, assigns event-grouped
 train/validation/test splits, and records how it was built. It trains nothing.
 
-Code: `data/assemble.py`, `data/dataset_schema.py`, `data/test_assemble.py` (38 tests),
-`data/validate_mm71_on_mm19.py`. Results: `docs/mm71_validation_summary.json`.
+Code: `data/assemble.py`, `data/dataset_schema.py`, `data/test_assemble.py`,
+`data/validate_mm71_on_mm19.py`. Results: `docs/mm71_full_week_summary.json` (full week) and
+`docs/mm71_validation_summary.json` (earlier sample run).
 
 ## How to run it
 
+Two commands build the full-week dataset from Kristina's `hourly_features.parquet`. No
+trade files are needed.
+
 ```
-python data/assemble.py \
-    --snapshots data/sample_output/hourly_features.parquet \
-    --labels    output/labels/mm70_labels.parquet \
-    --out       output/dataset
+python data/labels.py   --snapshots hourly_features.parquet --from-snapshots --out output/labels
+python data/assemble.py --snapshots hourly_features.parquet \
+                        --labels output/labels/labels.parquet --out output/dataset
+```
+
+To load it for training:
+
+```python
+import sys; sys.path.insert(0, "data")
+import pandas as pd, dataset_schema as D
+df = pd.read_parquet("output/dataset/mm71_dataset.parquet")
+train = df[df["dataset_usable"] & (df["split"] == "train")]
+X, y = train[D.FEATURE_COLUMNS], train["delta_pp"]
 ```
 
 Writes `mm71_dataset.parquet` and `mm71_split_manifest.json`. Options: `--train-frac`,
 `--validation-frac`, `--split-salt`.
 
-To reproduce the numbers below from the real Sprint 1 files:
+To reproduce the sample numbers from the real Sprint 1 files:
 
 ```
 python data/validate_mm71_on_mm19.py \
@@ -134,7 +147,54 @@ test a shuffle would fail.
 Changing `--split-salt` reshuffles everything. It should not be changed casually, and the
 value used is recorded in the manifest.
 
-## Results on real data
+## Results on the full Feb 6-13 week
+
+Dataset version `mm71-v0.1+ad044d791ec1`, 60 minute staleness cap. Two builds from the
+same inputs gave the same version.
+
+| | Observations | Usable | Usable share | Markets (usable) | Events (usable) |
+| --- | --- | --- | --- | --- | --- |
+| All | 3,403,660 | 174,823 | 100% | 8,298 | 2,417 |
+| train | 2,377,323 | 133,111 | 76.1% | 5,829 | 1,683 |
+| validation | 510,211 | 17,779 | 10.2% | 1,276 | 348 |
+| test | 516,126 | 23,933 | 13.7% | 1,193 | 386 |
+
+The input holds 20,140 markets, 4,467 events and 40,280 tokens. At a 30 minute cap the
+usable count is 139,098 (train 106,749, validation 12,986, test 19,363).
+
+174,823 is lower than Kristina's 318,061 eligible rows because a row also needs a fresh
+price six hours later. **Report the sample size as 2,417 events, not 174,823 rows.** Rows
+from one event, one hour apart, are far from independent.
+
+**The MM-72 validators pass** on both the prediction-time columns and the labels, run with
+Nick's `validators.py` from PR #6 at `4fffdb6`. `validate_dataset()` runs them on every
+build once that file is on the branch. Until then the manifest says they were not run.
+
+### Two things Sprint 3 must account for
+
+**Observation shares miss the 70/15/15 target.** Events were assigned 69.8 / 15.0 / 15.2,
+almost exactly on target. Usable rows were not, because event sizes vary widely.
+
+**Class balance differs between splits.**
+
+| Split | UP | FLAT | DOWN |
+| --- | --- | --- | --- |
+| train | 13.0% | 73.1% | 13.9% |
+| validation | 19.0% | 60.6% | 20.4% |
+| test | 16.2% | 66.0% | 17.8% |
+
+A model that always predicts FLAT scores 60.6% on validation and 66.0% on test. Raw
+accuracy is therefore not comparable across splits. Compare against the trivial baseline
+on the same split, or use a metric that does not depend on the class mix. The largest
+event is also 13.2% of validation and 9.9% of test.
+
+Neither was "fixed" by trying other salts. Picking the salt that gives the best-looking
+split is a choice made after seeing the labels. If the team wants tighter balance,
+stratify by event size, and decide that before any model is trained.
+
+Both conditions are now printed as warnings on every build.
+
+## Results on the MM-19 sample (earlier run, different grain)
 
 `validate_mm71_on_mm19.py` runs the real Sprint 1 files through the MM-70 builder and then
 assembly. One row per market at its PolyBench snapshot T, so 4,357 observations rather than
@@ -183,24 +243,20 @@ train and test would show up as a model result rather than as a data artifact.
 ## Versioning
 
 The manifest records a `dataset_version` of the form `mm71-v0.1+<12 hex chars>`. The hex
-is a blake2b digest over the construction parameters, the column list, and every
-`observation_id` with its split. Two runs that produce the same version produced the same
+is a blake2b digest over the construction parameters and every value in the dataset. Input
+file names are included but local paths are not, so the same build on another machine gets
+the same version. Two runs that produce the same version produced the same
 dataset split the same way; any difference in inputs, parameters, columns or assignment
 changes it. `SCHEMA_VERSION` is bumped by hand when the construction changes in a way that
 makes an old file incomparable.
 
 ## What is not covered, honestly
 
-- **The real hourly output does not exist yet.** Kristina's committed
-  `data/sample_output/hourly_features.parquet` is 100 rows, 4 markets, 3 events. The
-  validation above substitutes the MM-19 sample at a different grain. Row counts for
-  Sprint 3 are not known until the full week is generated.
-- **Only 2 of the 14 declared feature columns appear in the validation run.** The MM-19
-  adapter builds a price at T and its freshness, not Kristina's engineered features. The
-  other twelve are exercised by `test_assembly_runs_on_the_committed_sample_output`,
-  which asserts all fourteen are present and classified in her real output, and by the
-  fixtures. The run output prints which columns were missing rather than reporting a clean
-  two-column check.
+- **The hourly file predates Nick's `<=` boundary change.** 1,341 rows closing exactly at
+  T+6h are still marked eligible in it. MM-70 excludes them, so `dataset_usable` is not
+  affected, but `eligible` on its own will change when the file is regenerated.
+- **One week of data.** Every split covers the same Feb 6-13 dates. The splits test
+  generalisation to unseen events, not to a later period.
 - **No leakage check can prove a feature is backward-looking.** What is enforced is that
   the feature set is exactly the declared allow-list, that it is disjoint from the label,
   audit and identifier roles, that no feature name carries a forward-looking marker, and
@@ -213,13 +269,10 @@ makes an old file incomparable.
 
 ## Open items for the team
 
-- **The staleness cap.** MM-70 recommends 60 minutes with 30 as a sensitivity check. This
-  dataset is built at whichever cap MM-70 is run with, so the decision propagates here
-  rather than being made here.
-- **`dataset_schema.py` should fold into MM-72.** It exists separately for the same reason
-  `label_schema.py` does: `schema.py` was owned by an open PR. Nick's contract should
-  absorb all three.
-- **Nick's MM-73 checks have not run against this output yet.** The acceptance criterion
-  says they must pass; the dataset is ready for them.
-- **`resolves_within_horizon` boundary.** Still differs between MM-68 (`end_ts - T < 6h`)
-  and MM-70 (`end_ts <= T + 6h`), one row per market. Needs one definition in MM-72.
+- **Split balance and class mix.** See the full-week results. Needs a decision before
+  Sprint 3 trains anything.
+- **The dead band.** The median absolute move in the usable rows is 0.200 pp, so 71% are
+  FLAT at ±1 pp.
+- **`dataset_schema.py` and `label_schema.py` should fold into MM-72.**
+- **MM-73.** The MM-72 validators pass. Nick's integrated MM-73 checks are separate and have
+  not been run on this output.

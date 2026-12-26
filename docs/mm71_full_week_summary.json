@@ -1,0 +1,250 @@
+{
+  "ticket": "MM-71",
+  "schema_version": "mm71-v0.1",
+  "dataset_version": "mm71-v0.1+ad044d791ec1",
+  "content_hash": "ad044d791ec17433d19e34eb923bb5c8",
+  "built_at": "2026-12-26T19:09:45Z",
+  "parameters": {
+    "snapshots": "hourly_features.parquet",
+    "labels": "labels.parquet",
+    "split_fractions": {
+      "train": 0.7,
+      "validation": 0.15,
+      "test": 0.15
+    },
+    "split_salt": "marketmove-mm71-v1",
+    "horizon_hours": 6,
+    "grouping": "event_id where present, otherwise the market on its own"
+  },
+  "observation_key": [
+    "market_id",
+    "T"
+  ],
+  "column_roles": {
+    "identifier": [
+      "observation_id",
+      "market_id",
+      "event_id",
+      "token_yes",
+      "token_no",
+      "T"
+    ],
+    "descriptive": [
+      "question",
+      "category",
+      "source_folder"
+    ],
+    "feature": [
+      "price",
+      "price_dist_from_half",
+      "last_trade_age_s",
+      "chg_1h_pp",
+      "chg_6h_pp",
+      "volatility_6h",
+      "volatility_24h",
+      "trades_1h",
+      "trades_6h",
+      "trades_24h",
+      "volume_usd_1h",
+      "volume_usd_6h",
+      "volume_usd_24h",
+      "hours_to_end"
+    ],
+    "label": [
+      "delta_pp",
+      "delta_logodds",
+      "label_class",
+      "significant_move"
+    ],
+    "audit": [
+      "T_plus_6h",
+      "p_at_t_plus_6h",
+      "horizon_trade_ts",
+      "horizon_gap_s",
+      "trades_in_horizon",
+      "volume_usd_in_horizon",
+      "resolves_within_horizon"
+    ],
+    "quality": [
+      "eligible",
+      "excluded_reason",
+      "label_eligible",
+      "label_excluded_reason",
+      "dataset_usable",
+      "last_trade_ts",
+      "insufficient_history_1h",
+      "insufficient_history_6h",
+      "insufficient_history_24h"
+    ],
+    "split": [
+      "split",
+      "split_group"
+    ]
+  },
+  "leakage_check": {
+    "features_checked": 14,
+    "feature_columns": [
+      "price",
+      "price_dist_from_half",
+      "last_trade_age_s",
+      "chg_1h_pp",
+      "chg_6h_pp",
+      "volatility_6h",
+      "volatility_24h",
+      "trades_1h",
+      "trades_6h",
+      "trades_24h",
+      "volume_usd_1h",
+      "volume_usd_6h",
+      "volume_usd_24h",
+      "hours_to_end"
+    ],
+    "withheld_columns": [
+      "T",
+      "T_plus_6h",
+      "delta_logodds",
+      "delta_pp",
+      "event_id",
+      "horizon_gap_s",
+      "horizon_trade_ts",
+      "label_class",
+      "market_id",
+      "observation_id",
+      "p_at_t_plus_6h",
+      "resolves_within_horizon",
+      "significant_move",
+      "token_no",
+      "token_yes",
+      "trades_in_horizon",
+      "volume_usd_in_horizon"
+    ],
+    "forward_looking_markers": [
+      "t_plus",
+      "horizon",
+      "label",
+      "delta",
+      "significant_move"
+    ],
+    "note": "chg_6h_pp, volatility_6h, trades_6h and volume_usd_6h are backward windows ending at T, not the MM-70 forward horizon."
+  },
+  "mm72_validation": {
+    "ran": true,
+    "feature_view_columns": 31,
+    "label_view_columns": 17,
+    "feature_errors": [],
+    "label_errors": [],
+    "passed": true
+  },
+  "counts": {
+    "candidate": {
+      "observations": 3403660,
+      "tokens": 40280,
+      "markets": 20140,
+      "events": 4467,
+      "split_groups": 4467
+    },
+    "usable": {
+      "observations": 174823,
+      "tokens": 16596,
+      "markets": 8298,
+      "events": 2417,
+      "split_groups": 2417
+    },
+    "per_split": {
+      "train": {
+        "candidate": {
+          "observations": 2377323,
+          "tokens": 28134,
+          "markets": 14067,
+          "events": 3120,
+          "split_groups": 3120
+        },
+        "usable": {
+          "observations": 133111,
+          "tokens": 11658,
+          "markets": 5829,
+          "events": 1683,
+          "split_groups": 1683
+        },
+        "usable_share_of_usable_total": 0.7614,
+        "label_distribution": {
+          "FLAT": 97265,
+          "DOWN": 18513,
+          "UP": 17333
+        }
+      },
+      "validation": {
+        "candidate": {
+          "observations": 510211,
+          "tokens": 6038,
+          "markets": 3019,
+          "events": 670,
+          "split_groups": 670
+        },
+        "usable": {
+          "observations": 17779,
+          "tokens": 2552,
+          "markets": 1276,
+          "events": 348,
+          "split_groups": 348
+        },
+        "usable_share_of_usable_total": 0.1017,
+        "label_distribution": {
+          "FLAT": 10782,
+          "DOWN": 3621,
+          "UP": 3376
+        }
+      },
+      "test": {
+        "candidate": {
+          "observations": 516126,
+          "tokens": 6108,
+          "markets": 3054,
+          "events": 677,
+          "split_groups": 677
+        },
+        "usable": {
+          "observations": 23933,
+          "tokens": 2386,
+          "markets": 1193,
+          "events": 386,
+          "split_groups": 386
+        },
+        "usable_share_of_usable_total": 0.1369,
+        "label_distribution": {
+          "FLAT": 15795,
+          "DOWN": 4256,
+          "UP": 3882
+        }
+      }
+    },
+    "largest_group_per_split": {
+      "train": {
+        "largest_group": "30615",
+        "largest_group_share": 0.0434
+      },
+      "validation": {
+        "largest_group": "145731",
+        "largest_group_share": 0.132
+      },
+      "test": {
+        "largest_group": "194107",
+        "largest_group_share": 0.0992
+      }
+    },
+    "flat_rate_per_split": {
+      "train": 0.7307,
+      "validation": 0.6064,
+      "test": 0.66
+    },
+    "flat_rate_spread": 0.1243,
+    "warnings": [
+      "split 'train' holds 76.1% of usable observations against a 70% target; events are grouped whole and vary in size, so observation shares drift even when event shares do not",
+      "split 'validation' holds 10.2% of usable observations against a 15% target; events are grouped whole and vary in size, so observation shares drift even when event shares do not",
+      "FLAT rate differs by 12.4% across splits (train 73.1%, validation 60.6%, test 66.0%); a model selected on validation is being selected against a different class prior than it trained on"
+    ]
+  },
+  "split_assignment_groups": 4467,
+  "note": "split_assignment replaced by its size. The full map ships beside the dataset and is reproducible from the salt.",
+  "validators_source": "data/validators.py at mm-72-nick 4fffdb6 (PR #6)"
+}

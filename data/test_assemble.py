@@ -18,6 +18,7 @@ import pytest
 import assemble as A
 import dataset_schema as D
 import label_schema as L
+import labels as LB  # noqa: E402
 import schema as S
 
 TOK = "9" * 77           # token ids are 75-78 digits and must stay strings
@@ -428,3 +429,89 @@ def test_manifest_records_the_leakage_check_it_ran(simple):
     assert man["leakage_check"]["features_checked"] == len(D.FEATURE_COLUMNS)
     assert man["observation_key"] == [S.MARKET_ID, S.T]
     assert man["dataset_version"].startswith(D.SCHEMA_VERSION)
+
+
+# ---------------------------------------------------------------------------
+# validate_dataset: the MM-72 checks, called with the right projection
+# ---------------------------------------------------------------------------
+def test_validation_reports_rather_than_raises_when_validators_are_absent(simple):
+    """validators.py arrives with MM-72. Until it merges the report must say so instead
+    of crashing the build, because the dataset is still valid without the checks run."""
+    report = A.validate_dataset(A.assemble(*simple))
+    assert "ran" in report
+    if not report["ran"]:
+        assert "MM-72" in report["reason"]
+
+
+def test_feature_view_holds_everything_known_at_t_and_nothing_after(simple):
+    """Handing the validators the whole frame reports a leak that is not there. Handing
+    them too little makes rules 4 and 9 skip silently, which reads as a pass."""
+    frame = A.assemble(*simple)
+    view, _ = A.validation_views(frame)
+    cols = set(view.columns)
+    assert not cols & (set(L.FUTURE_DERIVED_COLUMNS) | {L.T_PLUS_H, D.DATASET_USABLE})
+    assert set(A.partition_columns(frame)["feature"]) <= cols
+    assert {S.ELIGIBLE, S.EXCLUDED_REASON, D.SPLIT} <= cols
+    assert (S.LAST_TRADE_TS in cols) == (S.LAST_TRADE_TS in frame.columns)
+
+
+def test_validators_catch_a_planted_leak_and_a_missing_reason():
+    """Needs validators.py (MM-72). Proves the rules actually run through this wiring."""
+    pytest.importorskip("validators")
+    snaps = pd.read_parquet(Path(__file__).parent / "sample_output" / "hourly_features.parquet")
+    frame = A.assemble(snaps, LB.build_labels(snaps))
+    assert A.validate_dataset(frame)["passed"]
+
+    leaky = frame.copy()
+    leaky[S.LAST_TRADE_TS] = leaky[S.T] + pd.Timedelta(hours=1)
+    assert any("leakage" in e for e in A.validate_dataset(leaky)["feature_errors"])
+
+    silent = frame.copy()
+    silent.loc[~silent[S.ELIGIBLE], S.EXCLUDED_REASON] = pd.NA
+    assert any("excluded_reason" in e for e in A.validate_dataset(silent)["feature_errors"])
+
+
+def test_content_hash_changes_when_a_label_value_changes(simple):
+    frame = A.assemble(*simple)
+    moved = frame.copy()
+    moved[L.DELTA_PP] = moved[L.DELTA_PP] + 1.0
+    assert A.content_hash(frame, {"p": 1}) != A.content_hash(moved, {"p": 1})
+
+
+def test_a_split_that_drifts_from_its_target_share_is_warned_about():
+    """Events are assigned whole and vary enormously in size, so observation shares
+    drift even when event shares land on target. That is the accepted cost of not
+    leaking, but a validation split quietly holding 10% instead of 15% changes how much
+    a model-selection number is worth, and nothing else in the report would say so.
+    """
+    snaps = make_snapshots({f"ev-{i}": [f"m{i}"] for i in range(12)}, hours=4)
+    # Make one event enormous so the split holding it has to overshoot.
+    big = make_snapshots({"ev-big": [f"big{j}" for j in range(40)]}, hours=4)
+    snaps = pd.concat([snaps, big], ignore_index=True)
+    frame = A.assemble(snaps, make_labels(snaps))
+    report = A.counts(frame, D.DEFAULT_SPLIT_FRACTIONS)
+    assert any("against a" in w for w in report["warnings"]), report["warnings"]
+
+
+def test_no_drift_warning_without_target_fractions(simple):
+    """counts() is also called without targets; it must not invent a warning then."""
+    frame = A.assemble(*simple)
+    assert not any("against a" in w for w in A.counts(frame)["warnings"])
+
+
+def test_class_balance_drift_between_splits_is_warned_about():
+    """No event crosses a split, but quiet and busy events are assigned independently of
+    how they move, so the FLAT rate can still differ between splits. A model selected on
+    a validation split with a different class prior than it trained on will produce a
+    validation score that does not survive contact with test. The report has to say so.
+    """
+    snaps = make_snapshots({f"ev-{i}": [f"m{i}"] for i in range(30)}, hours=4)
+    frame = A.assemble(snaps, make_labels(snaps))
+    # Force one split entirely FLAT and another entirely UP.
+    order = sorted(frame[D.SPLIT].dropna().unique())
+    assert len(order) >= 2
+    frame.loc[frame[D.SPLIT] == order[0], L.LABEL_CLASS] = "FLAT"
+    frame.loc[frame[D.SPLIT] == order[1], L.LABEL_CLASS] = "UP"
+    report = A.counts(frame)
+    assert any("FLAT rate differs" in w for w in report["warnings"]), report["warnings"]
+    assert "flat_rate_per_split" in report

@@ -263,6 +263,63 @@ def assemble(snapshots: pd.DataFrame,
 
 
 # ---------------------------------------------------------------------------
+# Nick's MM-72 checks, run against the assembled dataset
+# ---------------------------------------------------------------------------
+def validation_views(frame: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """(feature view, label view): what each MM-72 validator should be handed.
+
+    The feature view is everything known at or before T, not only the model inputs. The
+    validators need last_trade_ts for the no-future-data rule and eligible plus
+    excluded_reason for the exclusion rule, and they skip a rule silently when its columns
+    are missing. dataset_usable is left out because it depends on the label.
+    """
+    roles = partition_columns(frame)
+    future = set(L.FUTURE_DERIVED_COLUMNS) | set(roles["label"]) | set(roles["audit"])
+    feature_view = frame[[c for c in frame.columns
+                          if c not in future and c != D.DATASET_USABLE]]
+    label_view = frame[roles["identifier"] + roles["label"] + roles["audit"]]
+    return feature_view, label_view
+
+
+def validate_dataset(frame: pd.DataFrame) -> dict:
+    """Run the MM-72 validators over the assembled dataset.
+
+    Nick asked me to wire this on the MM-71 side, since the assembly already knows
+    which columns play which role and the validators do not.
+
+    One calling convention matters here and is the reason this is not a one-liner.
+    `validate_hourly_features` rejects any column starting with `label_`, and any
+    column named in `FUTURE_DERIVED_COLUMNS`. That is correct for a feature table and
+    wrong for this one, which holds features and labels side by side on purpose. So
+    the feature checks run against the columns known at T, and the label checks run against
+    the labels; see validation_views(). Running them over the whole frame would report
+    a leak that is not there, and somebody would eventually believe it.
+
+    Returns a report rather than raising. A failure here is a finding to read, not a
+    reason to destroy the output that produced it.
+    """
+    try:
+        import validators as V
+    except ModuleNotFoundError:
+        return {"ran": False,
+                "reason": "data/validators.py not present; it arrives with MM-72 (PR #6). "
+                          "Rerun once that merges to populate this section."}
+
+    feature_view, label_view = validation_views(frame)
+    feature_errors = V.validate_hourly_features(
+        feature_view, future_cols=L.FUTURE_DERIVED_COLUMNS)
+    label_errors = V.validate_labels(label_view)
+    return {
+        "ran": True,
+        "feature_view_columns": len(feature_view.columns),
+        "label_view_columns": len(label_view.columns),
+        "feature_errors": feature_errors,
+        "label_errors": label_errors,
+        "passed": not feature_errors and not label_errors,
+    }
+
+
+# ---------------------------------------------------------------------------
 # Counting and the manifest
 # ---------------------------------------------------------------------------
 def _level_counts(frame: pd.DataFrame) -> dict:
@@ -286,8 +343,12 @@ def _level_counts(frame: pd.DataFrame) -> dict:
     }
 
 
-def counts(frame: pd.DataFrame) -> dict:
-    """Counts at every level, for all candidate rows and for usable rows, and per split."""
+def counts(frame: pd.DataFrame, fractions: dict | None = None) -> dict:
+    """Counts at every level, for all candidate rows and for usable rows, and per split.
+
+    `fractions` is the target split proportions. Passing it turns on the drift warning
+    below; leaving it out only costs that warning.
+    """
     usable = frame[frame[D.DATASET_USABLE]] if D.DATASET_USABLE in frame.columns else frame.iloc[:0]
     report = {
         "candidate": _level_counts(frame),
@@ -321,6 +382,45 @@ def counts(frame: pd.DataFrame) -> dict:
     for name in D.SPLITS:
         if report["per_split"][name]["usable"]["observations"] == 0:
             warnings.append(f"split '{name}' has no usable observations")
+
+    # Events split close to target while observations do not, because event sizes are
+    # heavy-tailed: one event can carry a hundred times another's rows. Assigning whole
+    # events is the point, so this drift is the accepted cost of not leaking, not a bug.
+    # It is still worth saying out loud, because a validation split that quietly holds
+    # 10% of the data instead of 15% changes how much a Sprint 3 model-selection result
+    # can be trusted, and nobody would think to look.
+    for name in D.SPLITS:
+        share = report["per_split"][name].get("usable_share_of_usable_total")
+        target = fractions.get(name) if fractions else None
+        if share is None or target is None:
+            continue
+        if abs(share - target) >= 0.04:
+            warnings.append(
+                f"split '{name}' holds {share:.1%} of usable observations against a "
+                f"{target:.0%} target; events are grouped whole and vary in size, so "
+                f"observation shares drift even when event shares do not")
+    # Class balance can differ between splits even though no event crosses a boundary,
+    # because quiet events and busy ones are assigned independently of how they move.
+    # A model selected on a validation split with a different FLAT rate than it trained
+    # on is being selected against the wrong prior, and the symptom in Sprint 3 would be
+    # a validation score that does not survive contact with test. Cheaper to say here.
+    flat_rates = {}
+    for name in D.SPLITS:
+        dist = report["per_split"][name].get("label_distribution") or {}
+        total = sum(dist.values())
+        if total:
+            flat_rates[name] = dist.get("FLAT", 0) / total
+    if len(flat_rates) > 1:
+        spread = max(flat_rates.values()) - min(flat_rates.values())
+        report["flat_rate_per_split"] = {k: round(v, 4) for k, v in flat_rates.items()}
+        report["flat_rate_spread"] = round(spread, 4)
+        if spread >= 0.05:
+            detail = ", ".join(f"{k} {v:.1%}" for k, v in flat_rates.items())
+            warnings.append(
+                f"FLAT rate differs by {spread:.1%} across splits ({detail}); a model "
+                f"selected on validation is being selected against a different class "
+                f"prior than it trained on")
+
     for name, s in skew.items():
         if s["largest_group_share"] > 0.5:
             warnings.append(
@@ -331,13 +431,19 @@ def counts(frame: pd.DataFrame) -> dict:
 
 
 def content_hash(frame: pd.DataFrame, params: dict) -> str:
-    """Identify the data and its construction, so two runs can be compared."""
+    """Identify the data and its construction, so two runs can be compared.
+
+    Covers every value in the frame. Hashing only the ids and splits would give the same
+    version to two builds with different labels, for example at different staleness caps.
+    """
     h = hashlib.blake2b(digest_size=16)
     h.update(json.dumps(params, sort_keys=True, default=str).encode("utf-8"))
-    h.update("|".join(frame.columns).encode("utf-8"))
-    for oid, split in zip(frame[D.OBSERVATION_ID].astype(str).tolist(),
-                          frame[D.SPLIT].astype(str).tolist()):
-        h.update(f"{oid}:{split}\n".encode("utf-8"))
+    for column in frame.columns:
+        values = frame[column]
+        if values.dtype == object:          # question, category: lists are not hashable
+            values = values.map(str)
+        h.update(column.encode("utf-8"))
+        h.update(pd.util.hash_pandas_object(values, index=False).to_numpy().tobytes())
     return h.hexdigest()
 
 
@@ -357,7 +463,8 @@ def manifest(frame: pd.DataFrame, params: dict) -> dict:
         "observation_key": D.OBSERVATION_KEY,
         "column_roles": roles,
         "leakage_check": check_no_leakage(frame),
-        "counts": counts(frame),
+        "mm72_validation": validate_dataset(frame),
+        "counts": counts(frame, params.get("split_fractions")),
         "split_assignment": dict(zip(groups[D.SPLIT_GROUP].astype(str),
                                      groups[D.SPLIT].astype(str))),
     }
@@ -392,8 +499,8 @@ def main(argv=None) -> None:
     frame = assemble(snapshots, lab, fractions, a.split_salt)
 
     params = {
-        "snapshots": str(a.snapshots),
-        "labels": str(a.labels),
+        "snapshots": Path(a.snapshots).name,   # names only: a local path would change the version
+        "labels": Path(a.labels).name,
         "split_fractions": fractions,
         "split_salt": a.split_salt,
         "horizon_hours": L.HORIZON_HOURS,
@@ -419,6 +526,18 @@ def main(argv=None) -> None:
         print(f"{name:12}{s['candidate']['observations']:>9,}"
               f"{s['usable']['observations']:>9,}{s['usable']['markets']:>9,}"
               f"{s['usable']['events']:>8,}{s['usable']['tokens']:>8,}")
+    v = man["mm72_validation"]
+    if not v["ran"]:
+        print(f"\nMM-72 validators: not run ({v['reason']})")
+    elif v["passed"]:
+        print(f"\nMM-72 validators: passed "
+              f"({v['feature_view_columns']} feature columns, "
+              f"{v['label_view_columns']} label columns checked)")
+    else:
+        print("\nMM-72 validators: FAILED")
+        for e in v["feature_errors"] + v["label_errors"]:
+            print(f"  {e}")
+
     for w in c["warnings"]:
         print(f"WARNING: {w}")
     print()

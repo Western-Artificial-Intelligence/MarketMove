@@ -70,8 +70,8 @@ def main(argv=None) -> None:
     frame = A.assemble(snap, lab)
 
     params = {
-        "sample": str(a.sample),
-        "trades": str(a.trades),
+        "sample": Path(a.sample).name,
+        "trades": Path(a.trades).name,
         "max_horizon_gap_s": cap_s,
         "split_fractions": D.DEFAULT_SPLIT_FRACTIONS,
         "split_salt": D.DEFAULT_SPLIT_SALT,
