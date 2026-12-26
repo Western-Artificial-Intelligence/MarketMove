@@ -429,6 +429,12 @@ def test_snapshot_path_gives_the_same_labels_as_the_trade_path(built):
             check_dtype=False, rtol=1e-9,
             obj=f"{col} differs between the trade path and the snapshot path")
 
+    # Exact dtype on purpose: a tz-naive horizon_trade_ts once got through here because
+    # this column was not compared.
+    pd.testing.assert_series_equal(
+        from_trades.loc[reachable, L.HORIZON_TRADE_TS].reset_index(drop=True),
+        from_snaps.loc[reachable, L.HORIZON_TRADE_TS].reset_index(drop=True))
+
     for col in (L.LABEL_CLASS, L.LABEL_ELIGIBLE, L.LABEL_EXCLUDED_REASON):
         a = from_trades.loc[reachable, col].reset_index(drop=True)
         b = from_snaps.loc[reachable, col].reset_index(drop=True)
@@ -516,3 +522,10 @@ def test_default_staleness_cap_is_sixty_minutes():
     """Confirmed by Nick for MM-72 on Dec 25 and measured on the full week. Pinned so a
     change to the dataset size has to be deliberate."""
     assert L.DEFAULT_MAX_HORIZON_GAP_S == 60 * 60
+
+
+def test_snapshot_path_rejects_a_duplicated_market_hour(built):
+    """Two rows for one (market_id, T) means two candidate horizon prices. Fail, don't pick."""
+    snap, _, _ = built
+    with pytest.raises(pd.errors.MergeError):
+        LB.build_labels(pd.concat([snap, snap.iloc[[-1]]], ignore_index=True), None)

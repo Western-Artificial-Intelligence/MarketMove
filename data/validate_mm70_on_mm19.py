@@ -188,11 +188,11 @@ def main(argv=None) -> None:
     print("building labels ...")
     lab = LB.build_labels(snap, mt)
     coverage = LB.coverage_report(lab)
-    sweep = LB.dead_band_sweep(lab)
+    sweep = LB.dead_band_sweep(lab, max_horizon_gap_s=30 * 60)   # the heading below says 30
 
     summary = {
         "ticket": "MM-70",
-        "source": {"sample": str(a.sample), "trades": str(a.trades)},
+        "source": {"sample": Path(a.sample).name, "trades": Path(a.trades).name},
         "grain": "one row per market at its PolyBench snapshot T, YES side",
         "sample": meta_report,
         "exchange_row_rule": exchange_check,

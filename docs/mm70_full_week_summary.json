@@ -1,6 +1,6 @@
 {
   "ticket": "MM-70",
-  "snapshots": "D:/Uni Shit/Western AI - MarketMove/hourly_features.parquet",
+  "snapshots": "hourly_features.parquet",
   "horizon_price_source": "snapshots",
   "settings": {
     "horizon_hours": 6,
@@ -127,5 +127,5 @@
     "label_eligible",
     "label_excluded_reason"
   ],
-  "runtime_s": 13.389
+  "runtime_s": 13.508
 }

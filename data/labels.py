@@ -43,9 +43,10 @@ DECISIONS, AND WHY
         trade differs from last trade for 28% of tokens with a median difference of zero,
         and it can use a trade from after the horizon, which is leakage. Last valid trade
         wins on coverage and cannot look forward.
-    Staleness cap 30 minutes to start (Nov 29 standup).
-        Provisional. Luke asked for it to be tested rather than assumed, so coverage is
-        reported at 15, 30 and 60 minutes on every run and the cap is a parameter.
+    Staleness cap 60 minutes.
+        Started at 30 (Nov 29 standup) as a provisional value Luke wanted tested. Tested,
+        and confirmed at 60 for MM-72. Coverage is still reported at 15, 30 and 60 minutes
+        on every run and the cap is a parameter.
     Dead band +/-1 pp, significant move 5 pp.
         Sprint 1 measured the distribution at a 30-minute cap: +/-1 pp gives roughly
         19% UP / 60% FLAT / 21% DOWN, +/-5 pp collapses to 86% FLAT. 5 pp only works as a
@@ -62,11 +63,11 @@ DECISIONS, AND WHY
 LIMITATIONS
     - resolves_within_horizon uses PolyBench's scheduled end_date, which the team has
       found unreliable, not the actual resolution time.
-    - It is a stricter boundary than the snapshots use: this excludes end_ts <= T+6h,
-      pipeline.build_snapshots excludes end_ts - T < 6h. They differ for a market closing
-      exactly 6h after T. Stricter here on purpose, because a market resolving exactly at
-      the mark has its price pinned by resolution rather than moved by trading. Worth
-      agreeing on one boundary with Kristina and Nick.
+    - Boundary: end_ts <= T+6h is excluded, because a market resolving exactly at the mark
+      has its price pinned by resolution rather than moved by trading. Agreed with Kristina
+      and Nick; MM-72 (PR #6) moves pipeline.build_snapshots from < to <= to match. Hourly
+      files generated before that change still mark those rows eligible at T, and this rule
+      is what excludes them.
     - delta_logodds clips prices to LOGODDS_EPS before the transform, so a resolved
       market at exactly 0 or 1 gives a large finite number rather than an infinity.
     - Interpolating between the trades either side of the mark (Luke's idea from the Nov 29
@@ -233,7 +234,7 @@ def horizon_from_snapshots(snapshots: pd.DataFrame,
 
     Returns a frame aligned to `snapshots.index`. Rows with no T+6h row in the input
     (the last `horizon_hours` of the window, and markets whose horizon row has no
-    price) come back null and are excluded downstream as no_horizon_price.
+    price) come back null and are excluded downstream as no_price_at_horizon.
     """
     required = [S.MARKET_ID, S.T, S.PRICE]
     missing = [c for c in required if c not in snapshots.columns]
@@ -256,7 +257,9 @@ def horizon_from_snapshots(snapshots: pd.DataFrame,
     # (market_id, T) lines them up. Nothing here reads a trade.
     right[S.T] = pd.to_datetime(right[S.T], utc=True).dt.as_unit(_TS_UNIT) \
         - pd.Timedelta(hours=horizon_hours)
-    right = right.rename(columns=carry).drop_duplicates(subset=[S.MARKET_ID, S.T])
+    # No drop_duplicates: a repeated (market_id, T) is a broken input, and validate="m:1"
+    # below raises on it rather than quietly picking one of the prices.
+    right = right.rename(columns=carry)
 
     # .reset_index, never .values: .values on a tz-aware column silently drops the
     # timezone and the merge below then fails on a dtype mismatch. Fourth time this
@@ -268,11 +271,10 @@ def horizon_from_snapshots(snapshots: pd.DataFrame,
     })
     joined = left.merge(right, on=[S.MARKET_ID, S.T], how="left", validate="m:1")
 
-    out = pd.DataFrame(index=snapshots.index)
-    for name in (L.P_AT_HORIZON, L.HORIZON_TRADE_TS, L.HORIZON_GAP_S,
-                 L.TRADES_IN_HORIZON, L.VOLUME_USD_IN_HORIZON):
-        out[name] = joined[name].values if name in joined.columns else pd.NA
-    return out
+    # set_axis, not .values, for the same timezone reason: horizon_trade_ts is tz-aware.
+    names = [L.P_AT_HORIZON, L.HORIZON_TRADE_TS, L.HORIZON_GAP_S,
+             L.TRADES_IN_HORIZON, L.VOLUME_USD_IN_HORIZON]
+    return joined.reindex(columns=names).set_axis(snapshots.index)
 
 
 # The builder
@@ -480,7 +482,7 @@ def main(argv=None) -> None:
                           dead_band_pp=a.dead_band_pp, significant_pp=a.significant_pp)
     summary = {
         "ticket": "MM-70",
-        "snapshots": str(a.snapshots),
+        "snapshots": Path(a.snapshots).name,
         "horizon_price_source": "snapshots" if a.from_snapshots else "trades",
         "settings": {"horizon_hours": a.horizon_hours, "max_horizon_gap_s": cap,
                      "dead_band_pp": a.dead_band_pp, "significant_pp": a.significant_pp},

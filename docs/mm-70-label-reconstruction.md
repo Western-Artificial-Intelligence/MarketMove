@@ -161,13 +161,14 @@ no price at T 842,469; resolves within the horizon 775,855; stale horizon price
 
 These counts are label eligibility only. They do not apply Kristina's own eligibility at
 T, so they are larger than the assembled dataset in MM-71, which requires both ends.
-315,019 label-eligible rows become 176,164 once her `eligible` flag is also required.
+315,019 label-eligible rows become 174,823 once her `eligible` flag is also required.
 That is the number Sprint 3 trains on, and MM-71 is where it is computed.
 
 **60 minutes is the default, and this is the evidence Luke asked for.** Going from 30 to
 60 adds 91,883 rows, a gain of 41%, and 190 more independent events. The label mix moves
-by under 1.5 points across the whole range and the median absolute move does not move at
-all, staying at 0.300 pp at every cap. A cap that changed what the labels *mean* would
+by one point from 30 to 60 minutes (under two from 15 to 60) and the median absolute move
+stays at 0.300 pp at every cap. In the assembled dataset the same change is 139,098 to
+174,823 rows, a gain of 26%, and 220 more events. A cap that changed what the labels *mean* would
 show up as drift in those two numbers. It does not, so the extra rows are the same kind
 of row, just measured slightly further from the mark. Nick confirmed 60 for MM-72 on
 December 25. 15 and 30 are still reported on every run, so the tighter numbers remain
@@ -175,9 +176,9 @@ available as a sensitivity check without a rerun.
 
 **A number that changed from the sample, and matters.** On the Feb 6-13 sample the
 median absolute move was 0.606 pp and the ±1 pp dead band gave roughly 19/61/20. On the
-full week the median move is 0.300 pp and the band gives 16/66/18. The full population is
-materially quieter than the sample suggested, because the sample was weighted toward
-markets with enough activity to appear in PolyBench at all. 39,609 of the 315,019 usable
+full week the median move is 0.300 pp and the band gives 16/66/18. The full week is
+materially quieter than the sample suggested. The two differ in grain (every hour against
+one snapshot per market), which probably explains it, but the cause was not tested. 39,609 of the 315,019 usable
 rows move *exactly* zero. ±1 pp is still the only workable band of the three measured
 (±2 pp gives 79% FLAT, ±5 pp gives 91%), but it now sits well above the typical move
 rather than near it, and a band below 1 pp is worth measuring before Sprint 3 fixes the
@@ -222,9 +223,14 @@ Two reasons this is worth having, in order of importance:
    the raw February trades.
 
 `test_snapshot_path_gives_the_same_labels_as_the_trade_path` builds both ways on the
-fixture and asserts the prices, gaps, deltas, log-odds, classes, eligibility and
-exclusion reasons are identical on every row the hourly grid reaches. If that test ever
-fails the paths have diverged and the cheap one must not be used.
+fixture and asserts the prices, timestamps, gaps, deltas, log-odds, classes, eligibility
+and exclusion reasons are identical on every row the hourly grid reaches. If that test
+ever fails the paths have diverged and the cheap one must not be used.
+
+It also holds on real data. `data/validate_snapshot_path.py` prices the horizon both ways
+for every market-hour that the MM-19 trades fully cover: 4,360 rows over 4,357 markets,
+2,056 of them within 60 minutes of the mark. Prices, gaps, trade counts, eligibility and
+label classes match on every row, with zero mismatches.
 
 Limits, stated rather than discovered later:
 
@@ -281,11 +287,11 @@ one second. Written down so nobody tries the same thing again.
 
 - `resolves_within_horizon` uses PolyBench's scheduled `end_date`, which the team has
   already found unreliable, not the actual resolution time.
-- That rule is slightly stricter than the snapshots': MM-70 excludes `end_ts <= T+6h`,
-  `pipeline.build_snapshots` excludes `end_ts - T < 6h`. They differ only for a market
-  closing exactly six hours after T. Stricter here on purpose, because a market resolving
-  at the mark has its price pinned by resolution rather than moved by trading. Worth
-  agreeing on one boundary with Kristina and Nick rather than carrying two.
+- MM-70 excludes `end_ts <= T+6h`, because a market resolving at the mark has its price
+  pinned by resolution rather than moved by trading. The team agreed on this boundary and
+  MM-72 (PR #6) changes `pipeline.build_snapshots` from `<` to `<=` to match. Kristina's
+  full-week file predates that change. It affects 1,341 otherwise usable rows, and MM-70
+  already excludes them, so the labels do not change when the file is regenerated.
 - `delta_logodds` clips prices to 1e-6 before the transform so a resolved market at
   exactly 0 or 1 gives a large finite number instead of an infinity.
 - The validation run is the Sprint 1 sample, which covers roughly T-24h to T+7h around
@@ -332,13 +338,13 @@ coverage at 15, 30 and 60 minutes, the dead band sweep and the reconciliation co
 
 ## Open, and needing a team decision
 
-1. **Where the staleness cap lands.** Evidence above says 60 minutes. It sets the dataset
-   size, so it is a quality against volume call for the team rather than a technical one.
-2. **The `resolves_within_horizon` boundary.** Two slightly different definitions exist
-   between MM-68 and MM-70 today. Pick one and put it in Nick's schema.
-3. **Where these column names live.** They are in `label_schema.py` to avoid conflicting
+Settled since the first version: the staleness cap is 60 minutes, and the
+`resolves_within_horizon` boundary is `<=` on both sides (MM-72).
+
+1. **Whether the ±1 pp dead band is right for the full week.** See the full-week results.
+2. **Where these column names live.** They are in `label_schema.py` to avoid conflicting
    with the MM-68/69 PR while it was open. They should fold into `schema.py` once MM-72 is
    locked.
-4. **The 379 tokens with unverified YES/NO assignment.** Still outstanding from Sprint 1,
+3. **The 379 tokens with unverified YES/NO assignment.** Still outstanding from Sprint 1,
    still needs the CLOB API spot check. Not a blocker for MM-70, but it is an input to
    whether `outcome_verified` can ever be true.
