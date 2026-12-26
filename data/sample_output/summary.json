@@ -39,11 +39,11 @@
   "rows": {
     "hours_in_window": 25,
     "rows": 100,
-    "eligible_rows": 39,
+    "eligible_rows": 38,
     "excluded_counts": {
       "no_end_date": 25,
       "after_close": 6,
-      "closes_within_6h": 6,
+      "closes_within_6h": 7,
       "no_price": 14,
       "stale_price": 10
     },
@@ -53,7 +53,7 @@
     },
     "eligible_by_folder": {
       "multi": 26,
-      "standard": 13
+      "standard": 12
     },
     "markets_with_rows": 4,
     "events_with_rows": 3
@@ -90,5 +90,5 @@
   ],
   "sprint1_reference_count": 639668,
   "note": "Sprint 1 count was per token; this table is per market (YES only). Compare eligible_rows and rows only on the full Feb-2026 week of real data.",
-  "runtime_s": 0.205
+  "runtime_s": 0.226
 }

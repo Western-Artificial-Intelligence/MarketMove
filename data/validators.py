@@ -10,8 +10,16 @@ import pandas as pd
 
 ID_COLS = ["market_id", "event_id", "token_yes", "token_no"]
 TOKEN_COLS = ["token_yes", "token_no"]
-PRICE_COLS = ["price"]
-CHG_COLS = ["chg_1h_pp", "chg_6h_pp"]
+# Label column names come from label_schema.py (MM-70) so the two can't drift apart.
+# That file arrives with PR #4; until it is merged, use the same names directly.
+try:
+    import label_schema as L
+    P_AT_T, P_AT_HORIZON, DELTA_PP = L.P_AT_T, L.P_AT_HORIZON, L.DELTA_PP
+except ModuleNotFoundError:
+    P_AT_T, P_AT_HORIZON, DELTA_PP = "p_at_t", "p_at_t_plus_6h", "delta_pp"
+
+PRICE_COLS = ["price", P_AT_T, P_AT_HORIZON]
+CHG_COLS = ["chg_1h_pp", "chg_6h_pp", DELTA_PP]
 COUNT_COLS = ["trades_1h", "trades_6h", "trades_24h",
               "volume_usd_1h", "volume_usd_6h", "volume_usd_24h"]
 PLACEHOLDERS = {"{}", "[]", ""}
@@ -52,11 +60,11 @@ def check_timestamps_utc(df: pd.DataFrame, ts_cols=("T", "last_trade_ts")) -> li
 def check_price_ranges(df: pd.DataFrame) -> list[str]:
     """Rule 3: prices in [0, 1]; pp changes in [-100, 100]."""
     errors = []
-    for col in [c for c in PRICE_COLS + ["label_price_T6"] if c in df.columns]:
+    for col in [c for c in PRICE_COLS if c in df.columns]:
         bad = df[col].dropna().pipe(lambda s: (s < 0) | (s > 1))
         if bad.any():
             errors.append(f"{col}: {int(bad.sum())} price(s) outside [0, 1]")
-    for col in [c for c in CHG_COLS + ["label_chg_6h_pp"] if c in df.columns]:
+    for col in [c for c in CHG_COLS if c in df.columns]:
         bad = df[col].dropna().pipe(lambda s: (s < -100) | (s > 100))
         if bad.any():
             errors.append(f"{col}: {int(bad.sum())} change(s) outside [-100, 100] pp")
@@ -72,7 +80,11 @@ def check_no_future_data(df: pd.DataFrame, future_cols=None) -> list[str]:
     """
     errors = []
     if {"last_trade_ts", "T"} <= set(df.columns):
-        future = (df["last_trade_ts"] > df["T"]).fillna(False)
+        # Compare in UTC so a tz-naive column can't crash the run. Rule 2 reports the
+        # missing timezone; this rule still checks for leakage.
+        last_trade = pd.to_datetime(df["last_trade_ts"], utc=True, errors="coerce")
+        t = pd.to_datetime(df["T"], utc=True, errors="coerce")
+        future = (last_trade > t).fillna(False)
         if future.any():
             errors.append(f"last_trade_ts: {int(future.sum())} row(s) use a trade after T (leakage)")
     bad = {c for c in df.columns if c.startswith("label_")}
