@@ -1,0 +1,231 @@
+{
+  "ticket": "MM-71",
+  "schema_version": "mm71-v0.1",
+  "dataset_version": "mm71-v0.1+e073379b87c7",
+  "content_hash": "e073379b87c72fa10d9df39c23e5ce0b",
+  "built_at": "2026-12-04T21:36:24Z",
+  "parameters": {
+    "sample": "../sample_for_MM-19_v2.csv",
+    "trades": "../trades_for_MM-19.parquet",
+    "max_horizon_gap_s": 3600,
+    "split_fractions": {
+      "train": 0.7,
+      "validation": 0.15,
+      "test": 0.15
+    },
+    "split_salt": "marketmove-mm71-v1",
+    "horizon_hours": 6,
+    "grain": "one row per market at its PolyBench snapshot T, YES side"
+  },
+  "observation_key": [
+    "market_id",
+    "T"
+  ],
+  "column_roles": {
+    "identifier": [
+      "observation_id",
+      "market_id",
+      "event_id",
+      "token_yes",
+      "token_no",
+      "T"
+    ],
+    "descriptive": [
+      "question"
+    ],
+    "feature": [
+      "price",
+      "last_trade_age_s"
+    ],
+    "label": [
+      "delta_pp",
+      "delta_logodds",
+      "label_class",
+      "significant_move"
+    ],
+    "audit": [
+      "T_plus_6h",
+      "p_at_t_plus_6h",
+      "horizon_trade_ts",
+      "horizon_gap_s",
+      "trades_in_horizon",
+      "volume_usd_in_horizon",
+      "resolves_within_horizon"
+    ],
+    "quality": [
+      "eligible",
+      "excluded_reason",
+      "label_eligible",
+      "label_excluded_reason",
+      "dataset_usable",
+      "last_trade_ts"
+    ],
+    "split": [
+      "split",
+      "split_group"
+    ]
+  },
+  "leakage_check": {
+    "features_checked": 2,
+    "feature_columns": [
+      "price",
+      "last_trade_age_s"
+    ],
+    "withheld_columns": [
+      "T",
+      "T_plus_6h",
+      "delta_logodds",
+      "delta_pp",
+      "event_id",
+      "horizon_gap_s",
+      "horizon_trade_ts",
+      "label_class",
+      "market_id",
+      "observation_id",
+      "p_at_t_plus_6h",
+      "resolves_within_horizon",
+      "significant_move",
+      "token_no",
+      "token_yes",
+      "trades_in_horizon",
+      "volume_usd_in_horizon"
+    ],
+    "forward_looking_markers": [
+      "t_plus",
+      "horizon",
+      "label",
+      "delta",
+      "significant_move"
+    ],
+    "note": "chg_6h_pp, volatility_6h, trades_6h and volume_usd_6h are backward windows ending at T, not the MM-70 forward horizon."
+  },
+  "counts": {
+    "candidate": {
+      "observations": 4357,
+      "tokens": 8714,
+      "markets": 4357,
+      "events": 1451,
+      "split_groups": 1451
+    },
+    "usable": {
+      "observations": 2154,
+      "tokens": 4308,
+      "markets": 2154,
+      "events": 791,
+      "split_groups": 791
+    },
+    "per_split": {
+      "train": {
+        "candidate": {
+          "observations": 3120,
+          "tokens": 6240,
+          "markets": 3120,
+          "events": 1025,
+          "split_groups": 1025
+        },
+        "usable": {
+          "observations": 1567,
+          "tokens": 3134,
+          "markets": 1567,
+          "events": 554,
+          "split_groups": 554
+        },
+        "usable_share_of_usable_total": 0.7275,
+        "label_distribution": {
+          "FLAT": 973,
+          "DOWN": 309,
+          "UP": 285
+        }
+      },
+      "validation": {
+        "candidate": {
+          "observations": 611,
+          "tokens": 1222,
+          "markets": 611,
+          "events": 195,
+          "split_groups": 195
+        },
+        "usable": {
+          "observations": 284,
+          "tokens": 568,
+          "markets": 284,
+          "events": 106,
+          "split_groups": 106
+        },
+        "usable_share_of_usable_total": 0.1318,
+        "label_distribution": {
+          "FLAT": 166,
+          "DOWN": 70,
+          "UP": 48
+        }
+      },
+      "test": {
+        "candidate": {
+          "observations": 626,
+          "tokens": 1252,
+          "markets": 626,
+          "events": 231,
+          "split_groups": 231
+        },
+        "usable": {
+          "observations": 303,
+          "tokens": 606,
+          "markets": 303,
+          "events": 131,
+          "split_groups": 131
+        },
+        "usable_share_of_usable_total": 0.1407,
+        "label_distribution": {
+          "FLAT": 176,
+          "DOWN": 76,
+          "UP": 51
+        }
+      }
+    },
+    "largest_group_per_split": {
+      "train": {
+        "largest_group": "30615",
+        "largest_group_share": 0.023
+      },
+      "validation": {
+        "largest_group": "145731",
+        "largest_group_share": 0.0951
+      },
+      "test": {
+        "largest_group": "98369",
+        "largest_group_share": 0.066
+      }
+    },
+    "warnings": []
+  },
+  "sample": {
+    "tokens_in_sample": 9485,
+    "markets_in_sample": 5128,
+    "markets_with_both_sides": 4357,
+    "markets_with_one_side_only": 771,
+    "tokens_dropped_one_sided": 771,
+    "note": "Sprint 1 ran per token over all 9,485. Kristina's grain is per market with a YES and a NO token, so one-sided markets cannot be built."
+  },
+  "join": {
+    "markets_in": 4357,
+    "markets_excluded_no_tokens": 0,
+    "markets_rejected_not_two_tokens": 0,
+    "markets_rejected_bad_token_id": 0,
+    "markets_rejected_token_in_multiple_markets": 0,
+    "markets_valid": 4357,
+    "markets_no_end_date": 4357,
+    "trades_matched": 1002545,
+    "trades_matched_no_side": 397380,
+    "trades_outcome_seq_mismatch": 0,
+    "trade_tokens_without_market": 767,
+    "markets_without_trades": 0,
+    "markets_matched": 4357,
+    "markets_matched_standard": 4357,
+    "markets_matched_multi": 0,
+    "markets_matched_both": 0
+  },
+  "split_assignment": {
+    "note": "full group-to-split map is in the run output, not committed: 1451 groups for a validation run whose grain is not the Sprint 3 grain. The real manifest ships with the real dataset.",
+    "groups": 1451
+  }
+}

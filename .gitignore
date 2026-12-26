@@ -2,6 +2,8 @@
 # keep generated Parquet out of git too. data/sample_output/ is committed on purpose.
 output/
 mm70_validation/
+mm71_validation/
+mm71_validation_30/
 
 __pycache__/
 *.py[cod]
