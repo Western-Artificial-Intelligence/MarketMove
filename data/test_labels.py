@@ -402,3 +402,117 @@ def test_flagging_needs_the_taker_column():
         X.flag_exchange_rows(pd.DataFrame({"price": [0.5]}))
     with pytest.raises(KeyError):
         X.find_exchange_candidates(pd.DataFrame({S.TRADE_TAKER: ["0xa"]}))
+
+
+# ---------------------------------------------------------------------------
+# The snapshot-only pricing path (build_labels with mt=None)
+# ---------------------------------------------------------------------------
+def test_snapshot_path_gives_the_same_labels_as_the_trade_path(built):
+    """The claim horizon_from_snapshots makes, tested directly rather than argued.
+
+    Reading the horizon price out of the row at T+6h must produce the same labels as
+    pricing T+6h from the trades, because the row at T+6h is what price_at() wrote.
+    Every row the hourly grid can reach is compared, nulls included. If this ever
+    fails, the two paths have diverged and the cheap one must not be used.
+    """
+    snap, _, from_trades = built
+    from_snaps = LB.build_labels(snap, None)
+
+    assert list(from_trades.columns) == list(from_snaps.columns)
+    reachable = from_snaps[L.P_AT_HORIZON].notna()
+    assert reachable.sum() > 50, "the fixture should reach the grid on plenty of rows"
+
+    for col in (L.P_AT_HORIZON, L.HORIZON_GAP_S, L.DELTA_PP, L.DELTA_LOGODDS):
+        pd.testing.assert_series_equal(
+            from_trades.loc[reachable, col].reset_index(drop=True),
+            from_snaps.loc[reachable, col].reset_index(drop=True),
+            check_dtype=False, rtol=1e-9,
+            obj=f"{col} differs between the trade path and the snapshot path")
+
+    for col in (L.LABEL_CLASS, L.LABEL_ELIGIBLE, L.LABEL_EXCLUDED_REASON):
+        a = from_trades.loc[reachable, col].reset_index(drop=True)
+        b = from_snaps.loc[reachable, col].reset_index(drop=True)
+        assert a.equals(b), f"{col} differs between the trade path and the snapshot path"
+
+
+def test_horizon_gap_is_the_age_of_the_price_at_the_horizon_row(built):
+    """horizon_gap_s is her last_trade_age_s read at the T+6h row.
+
+    These are two names for one quantity: the seconds from the last trade to the mark.
+    Hers is measured at that row's own T, which is our T+6h. Stated as a test because
+    the two columns live in different files under different names and nothing else
+    would catch them drifting.
+    """
+    snap, _, labels = built
+    age = snap.set_index([S.MARKET_ID, S.T])[S.LAST_TRADE_AGE_S]
+    checked = 0
+    for r in labels.itertuples():
+        key = (getattr(r, S.MARKET_ID), getattr(r, L.T_PLUS_H))
+        if key not in age.index:
+            continue
+        theirs, mine = age.loc[key], getattr(r, L.HORIZON_GAP_S)
+        assert (pd.isna(theirs) and pd.isna(mine)) or theirs == pytest.approx(mine)
+        checked += 1
+    assert checked > 50
+
+
+def test_backward_six_hour_window_at_the_horizon_is_the_forward_horizon(built):
+    """trades_6h at the T+6h row counts exactly the trades in (T, T+6h].
+
+    Her windows exclude the start and include the end, so the 6 hours ending at T+6h
+    is the horizon interval. That is what lets the snapshot path report horizon
+    activity without touching a trade. It only holds while her window length matches
+    the horizon, which is why horizon_from_snapshots keys off horizon_hours.
+    """
+    snap, _, labels = built
+    counts = snap.set_index([S.MARKET_ID, S.T])["trades_6h"]
+    checked = 0
+    for r in labels.itertuples():
+        key = (getattr(r, S.MARKET_ID), getattr(r, L.T_PLUS_H))
+        if key not in counts.index:
+            continue
+        theirs, mine = counts.loc[key], getattr(r, L.TRADES_IN_HORIZON)
+        assert (pd.isna(theirs) and pd.isna(mine)) or int(theirs) == int(mine)
+        checked += 1
+    assert checked > 50
+
+
+def test_snapshot_path_leaves_unreachable_rows_unlabelled(built):
+    """The last 6 hours of the window have no T+6h row, so they get no label.
+
+    They must come back excluded rather than silently labelled from a nearby row.
+    """
+    snap, _, _ = built
+    out = LB.build_labels(snap, None)
+    last = out[S.T] > out[S.T].max() - pd.Timedelta(hours=L.HORIZON_HOURS)
+    assert last.any()
+    assert out.loc[last, L.P_AT_HORIZON].isna().all()
+    assert not out.loc[last, L.LABEL_ELIGIBLE].fillna(False).any()
+    assert out.loc[last, L.LABEL_EXCLUDED_REASON].notna().all()
+
+
+def test_snapshot_path_does_not_shift_the_join_the_wrong_way(built):
+    """A sign error on the 6 hour shift would read the price 6 hours BEFORE T.
+
+    That version would still run, still look sane and be wrong everywhere, so the
+    direction is pinned: the horizon price must match the later row, not the earlier.
+    """
+    snap, _, _ = built
+    out = LB.build_labels(snap, None)
+    at = snap.set_index([S.MARKET_ID, S.T])[S.PRICE]
+    mismatched = 0
+    for r in out.itertuples():
+        earlier = (getattr(r, S.MARKET_ID),
+                   getattr(r, S.T) - pd.Timedelta(hours=L.HORIZON_HOURS))
+        here = getattr(r, L.P_AT_HORIZON)
+        if earlier not in at.index or pd.isna(here) or pd.isna(at.loc[earlier]):
+            continue
+        if at.loc[earlier] != pytest.approx(here):
+            mismatched += 1
+    assert mismatched > 0, "horizon price is matching the row 6h BEFORE T; shift is inverted"
+
+
+def test_default_staleness_cap_is_sixty_minutes():
+    """Confirmed by Nick for MM-72 on Dec 25 and measured on the full week. Pinned so a
+    change to the dataset size has to be deliberate."""
+    assert L.DEFAULT_MAX_HORIZON_GAP_S == 60 * 60

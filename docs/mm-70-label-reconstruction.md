@@ -86,7 +86,7 @@ for the feature windows. Both are tested.
 
 **Dead band is exclusive.** A move of exactly +1.0 pp is FLAT.
 
-## Results on the real Feb 6-13 sample
+## Results on the Feb 6-13 sample (superseded by the full week below)
 
 `data/validate_mm70_on_mm19.py` runs the builder over `sample_for_MM-19_v2.csv` and
 `trades_for_MM-19.parquet`: 9,485 tokens, 1,790,834 trades. PolyBench's snapshot times are
@@ -143,6 +143,97 @@ checked, and `coverage_report()` applies the full rule stack at every threshold 
 filtering one end, so the funnel and the coverage table cannot drift apart again. The
 summary reports the size of that class explicitly: on this sample it is 7 rows at 15
 minutes, 15 at 30 and 36 at 60. A one-ended filter would still be counting them.
+
+## Results on the full Feb 6-13 week
+
+Run on Kristina's complete hourly output, 3,403,660 rows over 20,140 markets and 4,467
+events, with `--from-snapshots`. Full numbers in `mm70_full_week_summary.json`.
+
+| Cap | Usable rows | Markets | Events | UP | FLAT | DOWN | Median move | Median gap |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 15 min | 153,231 | 11,123 | 3,052 | 15.5% | 67.9% | 16.6% | 0.300 pp | 287 s |
+| 30 min | 223,136 | 12,706 | 3,297 | 15.9% | 67.0% | 17.1% | 0.300 pp | 519 s |
+| 60 min | 315,019 | 13,872 | 3,487 | 16.4% | 66.0% | 17.7% | 0.300 pp | 943 s |
+
+Rejections at 60 minutes, first failing rule wins: no trade in the horizon 1,030,980;
+no price at T 842,469; resolves within the horizon 775,855; stale horizon price
+368,715; no price at the horizon 70,622.
+
+These counts are label eligibility only. They do not apply Kristina's own eligibility at
+T, so they are larger than the assembled dataset in MM-71, which requires both ends.
+315,019 label-eligible rows become 176,164 once her `eligible` flag is also required.
+That is the number Sprint 3 trains on, and MM-71 is where it is computed.
+
+**60 minutes is the default, and this is the evidence Luke asked for.** Going from 30 to
+60 adds 91,883 rows, a gain of 41%, and 190 more independent events. The label mix moves
+by under 1.5 points across the whole range and the median absolute move does not move at
+all, staying at 0.300 pp at every cap. A cap that changed what the labels *mean* would
+show up as drift in those two numbers. It does not, so the extra rows are the same kind
+of row, just measured slightly further from the mark. Nick confirmed 60 for MM-72 on
+December 25. 15 and 30 are still reported on every run, so the tighter numbers remain
+available as a sensitivity check without a rerun.
+
+**A number that changed from the sample, and matters.** On the Feb 6-13 sample the
+median absolute move was 0.606 pp and the ±1 pp dead band gave roughly 19/61/20. On the
+full week the median move is 0.300 pp and the band gives 16/66/18. The full population is
+materially quieter than the sample suggested, because the sample was weighted toward
+markets with enough activity to appear in PolyBench at all. 39,609 of the 315,019 usable
+rows move *exactly* zero. ±1 pp is still the only workable band of the three measured
+(±2 pp gives 79% FLAT, ±5 pp gives 91%), but it now sits well above the typical move
+rather than near it, and a band below 1 pp is worth measuring before Sprint 3 fixes the
+target. Raised as an open question rather than decided here, since it changes what every
+model is asked to predict.
+
+## Pricing the horizon without the trade files
+
+`build_labels` takes the prepared trade frame as before. It now also runs with `mt=None`,
+or `--from-snapshots` on the command line, which reads the horizon price out of the
+snapshots instead.
+
+This works because the snapshots are hourly and the horizon is six whole hours, so T+6h
+is itself a snapshot timestamp. The price there has already been computed by
+`pipeline.price_at()`, in the row keyed `(market_id, T+6h)`. Reading it back is the same
+function on the same trades, not an estimate of it.
+
+| Read at the T+6h row | Becomes |
+| --- | --- |
+| `price` | `p_at_t_plus_6h` |
+| `last_trade_ts` | `horizon_trade_ts` |
+| `last_trade_age_s` | `horizon_gap_s` |
+| `trades_6h`, `volume_usd_6h` | `trades_in_horizon`, `volume_usd_in_horizon` |
+
+The third row is the one worth stating plainly. `last_trade_age_s` is the age of the
+price at its own row's T. At the row whose T is our T+6h, that is the gap from the last
+trade to the T+6h mark, which is the definition of `horizon_gap_s`. The two columns were
+always the same quantity under different names in different files.
+
+The fourth holds because her windows exclude the start and include the end, so the six
+hours ending at T+6h is exactly `(T, T+6h]`, the horizon interval.
+
+Two reasons this is worth having, in order of importance:
+
+1. **It removes the interface risk instead of managing it.** The whole reason MM-70 calls
+   `price_at()` rather than pricing anything itself is that if the two ends of the delta
+   were priced differently, the delta would measure the method rather than the market.
+   That was previously guaranteed by discipline and one test. On this path both ends are
+   the same column of the same file, so it is true by construction.
+2. It needs only the 57 MB hourly Parquet, not the multi-gigabyte `OrderFilled` files.
+   That is what made the full-week run possible at all on a machine that has never had
+   the raw February trades.
+
+`test_snapshot_path_gives_the_same_labels_as_the_trade_path` builds both ways on the
+fixture and asserts the prices, gaps, deltas, log-odds, classes, eligibility and
+exclusion reasons are identical on every row the hourly grid reaches. If that test ever
+fails the paths have diverged and the cheap one must not be used.
+
+Limits, stated rather than discovered later:
+
+- The last six hours of the window have no T+6h row, so they carry no label. They are
+  excluded as `no_price_at_horizon`, not silently labelled from a nearby row.
+- It only works while the horizon is a whole number of hours on her grid. A 90-minute
+  horizon would need the trade path.
+- It depends on `price` being populated on rows she marks ineligible, which it is: her
+  exclusion reasons are carried alongside the price rather than replacing it.
 
 ## The exchange_row rule
 
@@ -212,7 +303,13 @@ one second. Written down so nobody tries the same thing again.
 pip install -r requirement.txt
 pytest data/test_labels.py
 
-# against Kristina's snapshots
+# against Kristina's full hourly output, no trade files needed
+python data/labels.py \
+  --snapshots hourly_features.parquet \
+  --from-snapshots \
+  --out mm70_full
+
+# against Kristina's snapshots, pricing the horizon from the trades
 python data/labels.py \
     --snapshots output/hourly_features.parquet \
     --trades-standard v1/daily_aligned --trades-multi v1/daily_aligned_multi \
