@@ -1,8 +1,8 @@
 {
   "ticket": "MM-70",
   "source": {
-    "sample": "D:/Uni Shit/Western AI - MarketMove/sample_for_MM-19_v2.csv",
-    "trades": "D:/Uni Shit/Western AI - MarketMove/trades_for_MM-19.parquet"
+    "sample": "sample_for_MM-19_v2.csv",
+    "trades": "trades_for_MM-19.parquet"
   },
   "grain": "one row per market at its PolyBench snapshot T, YES side",
   "sample": {
