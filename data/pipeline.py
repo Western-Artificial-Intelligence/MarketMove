@@ -49,8 +49,9 @@ KEY CONVENTIONS (schema section 1)
 LIMITATIONS
     - Schema is DRAFT v0.1; names may still change (only schema.py would change).
     - "Close" uses PolyBench's scheduled end_date (end_ts), not the actual resolution time.
-    - Exchange-side records (Decision H): rows whose taker is one of EXCHANGE_TAKERS
-      (from Munadir, MM-19) are removed before pricing and activity features. If the
+    - Exchange-side records (Decision H): rows whose taker is one of
+      exchange_rows.EXCHANGE_TAKERS (from Munadir, MM-19) are removed before pricing and
+      activity features. If the
       input also has an exchange_row column, it must agree with the taker rule or the
       pipeline stops with an error.
     - Not yet run on real data, so counts have not been compared with Sprint 1's 639,668.
@@ -74,6 +75,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+import exchange_rows as X
 import schema as S
 
 SPRINT1_REFERENCE_COUNT = 639_668
@@ -84,13 +86,6 @@ CLOSE_BUFFER_H = 6              # closes_within_6h
 STALE_AFTER_H = 1.0             # stale_price: no trade within this many hours of T (draft proposal)
 _TS_UNIT = "ns"                 # one datetime resolution everywhere (merge_asof needs it)
 KEY = S.MARKET_ID               # rows are per market
-
-# Decision H / MM-19 (Munadir): a row is an exchange row if the taker is one of these.
-# Before a full run, check data/exchange_rows.find_exchange_candidates() for new ones.
-EXCHANGE_TAKERS = {
-    "0xc5d563a36ae78145c45a50134d48a1215220f80a",
-    "0x4bfb41d5b3570defd03c39a9a4d8de6bd8b8982e",
-}
 
 
 # ---------------------------------------------------------------------------
@@ -209,17 +204,20 @@ def _parse_json_list(x) -> list | None:
 # 1. Clean trades (schema section 3)
 # ---------------------------------------------------------------------------
 def _exchange_flag(raw: pd.DataFrame) -> pd.Series:
-    """Derive the flag from taker. If the input also carries exchange_row, they must agree."""
+    """Derive the flag from taker. If the input also carries exchange_row, they must agree.
+
+    The address list and the audit live in exchange_rows (Decision H / MM-19), so there is
+    one copy of them. find_exchange_candidates() is the check to run on each new batch.
+    """
     if S.TRADE_TAKER in raw.columns:
-        taker = raw[S.TRADE_TAKER].astype("string").str.strip().str.lower()
-        derived = taker.isin(EXCHANGE_TAKERS).fillna(False).astype(bool)
+        derived = X.flag_exchange_rows(raw)
         if S.TRADE_EXCHANGE_ROW in raw.columns:
             given = raw[S.TRADE_EXCHANGE_ROW].astype("boolean").fillna(False).astype(bool)
             if not given.equals(derived):
                 raise AssertionError(
                     f"exchange_row disagrees with the taker rule on "
                     f"{int((given != derived).sum())} rows. Either the file's flag is stale "
-                    f"or EXCHANGE_TAKERS is missing an address; run "
+                    f"or exchange_rows.EXCHANGE_TAKERS is missing an address; run "
                     f"exchange_rows.find_exchange_candidates().")
         return derived
     if S.TRADE_EXCHANGE_ROW in raw.columns:
