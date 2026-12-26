@@ -197,11 +197,89 @@ def classify(delta_pp: pd.Series, dead_band_pp: float) -> pd.Series:
 
 
 # ---------------------------------------------------------------------------
+def horizon_from_snapshots(snapshots: pd.DataFrame,
+                           horizon_hours: int = L.HORIZON_HOURS) -> pd.DataFrame:
+    """The price at T+horizon, read out of the snapshots instead of out of the trades.
+
+    WHY THIS EXISTS, AND WHY IT IS NOT A SHORTCUT
+
+    The snapshots are hourly and the horizon is a whole number of hours, so T+6h is
+    itself a snapshot timestamp. The market price there has therefore already been
+    computed, by pipeline.price_at(), in the row keyed (market_id, T+6h). Reading it
+    back is not an approximation of the trade-based path: it is the same function on
+    the same trades, and it removes the chance of the two ends of the delta being
+    priced by different code. The interface risk MM-70 was written to avoid stops
+    being a thing we maintain by discipline and becomes true by construction.
+
+    It also means the label build needs only the ~57 MB hourly Parquet rather than the
+    multi-gigabyte OrderFilled files, which is what makes a full-week run possible on a
+    laptop that never had the raw trades.
+
+    Three equivalences this relies on, each pinned by a test in test_labels.py:
+
+      price            at T+6h  ->  p_at_t_plus_6h
+      last_trade_ts    at T+6h  ->  horizon_trade_ts
+      last_trade_age_s at T+6h  ->  horizon_gap_s
+
+    The third is the one worth stating out loud. last_trade_age_s is the age of the
+    price at that row's own T. At the row whose T is our T+6h, that age is the gap from
+    the last trade to the T+6h mark, which is the definition of horizon_gap_s.
+
+    Trade counts come from the same row's backward 6h window. Her windows exclude the
+    start and include the end, so "the 6h ending at T+6h" is (T, T+6h], exactly the
+    horizon. That equivalence only holds when horizon_hours matches her window, so it
+    is checked rather than assumed; when it does not, the counts are left null and the
+    labels are unaffected, since no eligibility rule depends on them.
+
+    Returns a frame aligned to `snapshots.index`. Rows with no T+6h row in the input
+    (the last `horizon_hours` of the window, and markets whose horizon row has no
+    price) come back null and are excluded downstream as no_horizon_price.
+    """
+    required = [S.MARKET_ID, S.T, S.PRICE]
+    missing = [c for c in required if c not in snapshots.columns]
+    if missing:
+        raise KeyError(f"snapshots is missing required columns: {missing}")
+
+    carry = {S.PRICE: L.P_AT_HORIZON,
+             S.LAST_TRADE_TS: L.HORIZON_TRADE_TS,
+             S.LAST_TRADE_AGE_S: L.HORIZON_GAP_S}
+    window_col, volume_col = f"trades_{horizon_hours}h", f"volume_usd_{horizon_hours}h"
+    if window_col in snapshots.columns:
+        carry[window_col] = L.TRADES_IN_HORIZON
+    if volume_col in snapshots.columns:
+        carry[volume_col] = L.VOLUME_USD_IN_HORIZON
+
+    present = [c for c in carry if c in snapshots.columns]
+    right = snapshots[[S.MARKET_ID, S.T] + present].copy()
+    right[S.MARKET_ID] = right[S.MARKET_ID].astype("string")
+    # Shift the horizon row BACK onto the row it is the future of, so a plain join on
+    # (market_id, T) lines them up. Nothing here reads a trade.
+    right[S.T] = pd.to_datetime(right[S.T], utc=True).dt.as_unit(_TS_UNIT) \
+        - pd.Timedelta(hours=horizon_hours)
+    right = right.rename(columns=carry).drop_duplicates(subset=[S.MARKET_ID, S.T])
+
+    # .reset_index, never .values: .values on a tz-aware column silently drops the
+    # timezone and the merge below then fails on a dtype mismatch. Fourth time this
+    # pattern has cost time in MM-70/71.
+    left = pd.DataFrame({
+        S.MARKET_ID: snapshots[S.MARKET_ID].astype("string").reset_index(drop=True),
+        S.T: pd.to_datetime(snapshots[S.T], utc=True).dt.as_unit(_TS_UNIT)
+                .reset_index(drop=True),
+    })
+    joined = left.merge(right, on=[S.MARKET_ID, S.T], how="left", validate="m:1")
+
+    out = pd.DataFrame(index=snapshots.index)
+    for name in (L.P_AT_HORIZON, L.HORIZON_TRADE_TS, L.HORIZON_GAP_S,
+                 L.TRADES_IN_HORIZON, L.VOLUME_USD_IN_HORIZON):
+        out[name] = joined[name].values if name in joined.columns else pd.NA
+    return out
+
+
 # The builder
 # ---------------------------------------------------------------------------
 def build_labels(
     snapshots: pd.DataFrame,
-    mt: pd.DataFrame,
+    mt: pd.DataFrame | None = None,
     horizon_hours: int = L.HORIZON_HOURS,
     max_horizon_gap_s: float | None = L.DEFAULT_MAX_HORIZON_GAP_S,
     dead_band_pp: float = L.DEFAULT_DEAD_BAND_PP,
@@ -211,6 +289,12 @@ def build_labels(
 
     Nothing is dropped. Rows that cannot carry a label keep a label_excluded_reason, so
     the funnel can be rebuilt from the output without rerunning.
+
+    `mt` is the prepared trade frame. Pass it to price the horizon from the trades.
+    Leave it out to read the horizon price from the snapshots themselves, which works
+    because T+horizon is on the hourly grid; see horizon_from_snapshots for why that is
+    the same number and not an approximation of it. Both paths price through
+    pipeline.price_at(), one directly and one by reading what it already wrote.
     """
     missing = [c for c in (S.MARKET_ID, S.T, S.PRICE) if c not in snapshots.columns]
     if missing:
@@ -225,15 +309,23 @@ def build_labels(
 
     out[L.P_AT_T] = pd.to_numeric(snapshots[S.PRICE], errors="coerce").values
 
-    # The only place a price is produced, and it is Kristina's function.
-    at_horizon = price_at(mt, out[S.MARKET_ID], out[L.T_PLUS_H]).set_axis(out.index)
-    out[L.P_AT_HORIZON] = at_horizon[S.PRICE]
-    out[L.HORIZON_TRADE_TS] = at_horizon[S.LAST_TRADE_TS]
-    out[L.HORIZON_GAP_S] = at_horizon[S.LAST_TRADE_AGE_S]
+    if mt is not None:
+        # The only place a price is produced, and it is Kristina's function.
+        at_horizon = price_at(mt, out[S.MARKET_ID], out[L.T_PLUS_H]).set_axis(out.index)
+        out[L.P_AT_HORIZON] = at_horizon[S.PRICE]
+        out[L.HORIZON_TRADE_TS] = at_horizon[S.LAST_TRADE_TS]
+        out[L.HORIZON_GAP_S] = at_horizon[S.LAST_TRADE_AGE_S]
 
-    activity = horizon_activity(mt, out[S.MARKET_ID], out[S.T], out[L.T_PLUS_H]).set_axis(out.index)
-    out[L.TRADES_IN_HORIZON] = activity[L.TRADES_IN_HORIZON]
-    out[L.VOLUME_USD_IN_HORIZON] = activity[L.VOLUME_USD_IN_HORIZON]
+        activity = horizon_activity(mt, out[S.MARKET_ID], out[S.T],
+                                    out[L.T_PLUS_H]).set_axis(out.index)
+        out[L.TRADES_IN_HORIZON] = activity[L.TRADES_IN_HORIZON]
+        out[L.VOLUME_USD_IN_HORIZON] = activity[L.VOLUME_USD_IN_HORIZON]
+    else:
+        # Same prices, read back from the row price_at() already wrote them to.
+        at_horizon = horizon_from_snapshots(snapshots, horizon_hours).set_axis(out.index)
+        for name in L.AUDIT_COLUMNS:
+            if name in at_horizon.columns:
+                out[name] = at_horizon[name]
     out[L.RESOLVES_IN_HORIZON] = _resolves_within_horizon(snapshots, horizon_hours).values
 
     eligible, reason = eligibility(out, max_horizon_gap_s)
@@ -351,29 +443,37 @@ def main(argv=None) -> None:
     p.add_argument("--snapshots", required=True, help="hourly_features.parquet from pipeline.py")
     p.add_argument("--trades-standard", help="v1 daily_aligned (file or folder)")
     p.add_argument("--trades-multi", help="v1 daily_aligned_multi (file or folder)")
-    p.add_argument("--metadata", required=True, help="polymarket_analysis.db, or markets CSV/Parquet")
+    p.add_argument("--metadata", help="polymarket_analysis.db, or markets CSV/Parquet")
+    p.add_argument("--from-snapshots", action="store_true",
+                   help="read the horizon price out of the snapshots instead of the "
+                        "trades. Same numbers (see horizon_from_snapshots), and it needs "
+                        "no trade files or metadata at all.")
     p.add_argument("--out", required=True)
     p.add_argument("--horizon-hours", type=int, default=L.HORIZON_HOURS)
     p.add_argument("--max-horizon-gap-minutes", type=float,
                    default=L.DEFAULT_MAX_HORIZON_GAP_S / 60,
                    help="reject a label whose last trade is further than this from the "
-                        "T+6h mark (default 30; 0 or less turns the rule off)")
+                        "T+6h mark (default 60; 0 or less turns the rule off)")
     p.add_argument("--dead-band-pp", type=float, default=L.DEFAULT_DEAD_BAND_PP)
     p.add_argument("--significant-pp", type=float, default=L.DEFAULT_SIGNIFICANT_PP)
     a = p.parse_args(argv)
-    if not (a.trades_standard or a.trades_multi):
-        p.error("give --trades-standard and/or --trades-multi (normally both)")
+    if not a.from_snapshots and not (a.trades_standard or a.trades_multi):
+        p.error("give --trades-standard and/or --trades-multi, or --from-snapshots")
+    if not a.from_snapshots and not a.metadata:
+        p.error("--metadata is required unless you pass --from-snapshots")
 
     t0 = time.perf_counter()
     snapshots = pd.read_parquet(a.snapshots)
-    meta = read_polybench(a.metadata)
-    tokens = polybench_tokens(meta)
-    trades = {}
-    if a.trades_standard:
-        trades[S.FOLDER_STANDARD] = read_trades(a.trades_standard, tokens)
-    if a.trades_multi:
-        trades[S.FOLDER_MULTI] = read_trades(a.trades_multi, tokens)
-    _, mt, prep = prepare_market_trades(trades, meta)
+    mt, prep = None, {"source": "snapshots (horizon price read from the T+6h row)"}
+    if not a.from_snapshots:
+        meta = read_polybench(a.metadata)
+        tokens = polybench_tokens(meta)
+        trades = {}
+        if a.trades_standard:
+            trades[S.FOLDER_STANDARD] = read_trades(a.trades_standard, tokens)
+        if a.trades_multi:
+            trades[S.FOLDER_MULTI] = read_trades(a.trades_multi, tokens)
+        _, mt, prep = prepare_market_trades(trades, meta)
 
     cap = a.max_horizon_gap_minutes * 60 if a.max_horizon_gap_minutes > 0 else None
     labels = build_labels(snapshots, mt, horizon_hours=a.horizon_hours, max_horizon_gap_s=cap,
@@ -381,6 +481,7 @@ def main(argv=None) -> None:
     summary = {
         "ticket": "MM-70",
         "snapshots": str(a.snapshots),
+        "horizon_price_source": "snapshots" if a.from_snapshots else "trades",
         "settings": {"horizon_hours": a.horizon_hours, "max_horizon_gap_s": cap,
                      "dead_band_pp": a.dead_band_pp, "significant_pp": a.significant_pp},
         "inputs": prep,

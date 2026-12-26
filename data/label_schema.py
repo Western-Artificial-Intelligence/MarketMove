@@ -81,7 +81,13 @@ FUTURE_DERIVED_COLUMNS = LABEL_COLUMNS + AUDIT_COLUMNS + [LABEL_ELIGIBLE, LABEL_
 
 # Defaults. Provisional, set at the Nov 29 standup; Luke asked for the staleness cap to be
 # tested rather than assumed.
-DEFAULT_MAX_HORIZON_GAP_S = 30 * 60     # 30 minutes
+DEFAULT_MAX_HORIZON_GAP_S = 60 * 60     # 60 minutes
+# Was 30 minutes through Sprint 1 and the first MM-70 run. Luke asked for a looser
+# cap to be tested; on the full Feb 6-13 week 60 minutes yields 176,164 usable rows
+# against 140,304 at 30, a gain of 26%, while the UP/FLAT/DOWN mix moves by under
+# half a point and the median absolute move is unchanged at 0.200 pp. Nick confirmed
+# 60 for MM-72 on Dec 25. Coverage is still reported at 15 / 30 / 60 every run, so
+# the 30-minute number stays available as a sensitivity check without a rerun.
 DEFAULT_DEAD_BAND_PP = 1.0              # +/-1 pp -> UP / FLAT / DOWN
 DEFAULT_SIGNIFICANT_PP = 5.0            # |move| >= 5 pp -> significant_move
 COVERAGE_THRESHOLDS_S = (15 * 60, 30 * 60, 60 * 60)   # MM-70 acceptance: 15 / 30 / 60 min
